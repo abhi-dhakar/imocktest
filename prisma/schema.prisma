@@ -1,0 +1,269 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==================== AUTH TABLES ====================
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  role          String    @default("STUDENT")
+  isPremium     Boolean   @default(false)
+  isBanned      Boolean   @default(false)
+  
+  // Onboarding
+  hasOnboarded  Boolean   @default(false)
+  targetExamId  String?
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions   Session[]
+  accounts   Account[]
+  targetExam Exam?     @relation(fields: [targetExamId], references: [id], onDelete: SetNull)
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  idToken               String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("verifications")
+}
+
+// ==================== ENUMS ====================
+
+enum Role {
+  STUDENT
+  ADMIN
+  SUPER_ADMIN
+}
+
+// ==================== EXAM STRUCTURE ====================
+
+model Exam {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  icon        String?
+  category    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subjects Subject[]
+  tests    Test[]
+  users    User[]     // ← ADD THIS
+
+  @@map("exams")
+}
+
+model Subject {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String
+  examId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  exam     Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  chapters Chapter[]
+
+  @@unique([examId, slug])
+  @@map("subjects")
+}
+
+model Chapter {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String
+  subjectId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topics  Topic[]
+
+  @@unique([subjectId, slug])
+  @@map("chapters")
+}
+
+model Topic {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String
+  chapterId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chapter   Chapter    @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  questions Question[]
+
+  @@unique([chapterId, slug])
+  @@map("topics")
+}
+
+// ==================== QUESTION BANK ====================
+
+model Question {
+  id            String       @id @default(cuid())
+  text          String
+  images        String[]
+  type          QuestionType
+  options       Json?
+  correctAnswer Json
+  explanation   String?
+  difficulty    Difficulty   @default(MEDIUM)
+  positiveMarks Float        @default(4)
+  negativeMarks Float        @default(1)
+  timeEstimate  Int          @default(120)
+  tags          String[]
+  topicId       String
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  topic         Topic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  testQuestions TestQuestion[]
+
+  @@map("questions")
+}
+
+enum QuestionType {
+  MCQ
+  MULTIPLE_CORRECT
+  INTEGER
+  NUMERICAL
+  MATCH_THE_FOLLOWING
+  ASSERTION_REASON
+  CASE_STUDY
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+// ==================== TEST ====================
+
+model Test {
+  id             String     @id @default(cuid())
+  title          String
+  slug           String     @unique
+  description    String?
+  examId         String
+  duration       Int
+  totalMarks     Float
+  totalQuestions Int
+  status         TestStatus @default(DRAFT)
+  scheduledAt    DateTime?
+  isRandomized   Boolean    @default(false)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  exam          Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  testQuestions TestQuestion[]
+  testAttempts  TestAttempt[]
+
+  @@map("tests")
+}
+
+model TestQuestion {
+  id         String @id @default(cuid())
+  testId     String
+  questionId String
+  order      Int
+
+  test     Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([testId, questionId])
+  @@map("test_questions")
+}
+
+enum TestStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+  ARCHIVED
+}
+
+// ==================== TEST ATTEMPT ====================
+
+model TestAttempt {
+  id             String        @id @default(cuid())
+  userId         String
+  testId         String
+  status         AttemptStatus @default(IN_PROGRESS)
+  startedAt      DateTime      @default(now())
+  submittedAt    DateTime?
+  score          Float?
+  totalCorrect   Int?
+  totalWrong     Int?
+  totalSkipped   Int?
+  totalTimeTaken Int?
+  rank           Int?
+  percentile     Float?
+  responses      Json?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  test Test @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@map("test_attempts")
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  TIMED_OUT
+}

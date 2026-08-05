@@ -1,0 +1,27 @@
+import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
+import DashboardTopbar from "@/components/dashboard/DashboardTopbar";
+import { getCurrentUserWithExam } from "@/lib/session";
+import { redirect } from "next/navigation";
+
+export default async function DashboardLayout({ children }) {
+  const user = await getCurrentUserWithExam();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  // Force onboarding if not done
+  if (!user.hasOnboarded) {
+    redirect("/onboarding");
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-950">
+      <DashboardSidebar user={user} />
+      <div className="lg:pl-64">
+        <DashboardTopbar user={user} />
+        <main className="p-4 sm:p-6 lg:p-8">{children}</main>
+      </div>
+    </div>
+  );
+}
