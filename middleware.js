@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-const protectedRoutes = ["/dashboard", "/admin"];
+const protectedRoutes = ["/dashboard", "/onboarding"];
+const adminRoutes = ["/admin"];
 const authRoutes = ["/login", "/signup", "/forgot-password", "/reset-password"];
 
 export async function middleware(request) {
@@ -17,11 +18,11 @@ export async function middleware(request) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
-  // Redirect unauthenticated users away from protected pages
+  // Redirect unauthenticated users from protected/admin pages
   if (
     !isAuthenticated &&
     (protectedRoutes.some((route) => pathname.startsWith(route)) ||
-      pathname.startsWith("/onboarding"))
+      adminRoutes.some((route) => pathname.startsWith(route)))
   ) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);

@@ -171,6 +171,31 @@ export default function DashboardSidebar({ user }) {
             {item.label}
           </Link>
         ))}
+
+        {/* Admin Link (only for admins) */}
+        {(user?.role === "ADMIN" || user?.role === "SUPER_ADMIN") && (
+          <div className="mt-6 pt-4 border-t border-gray-100 dark:border-slate-800">
+            <Link
+              href="/admin"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+            >
+              <svg
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                />
+              </svg>
+              Admin Panel
+            </Link>
+          </div>
+        )}
       </nav>
 
       {/* Upgrade Card */}
