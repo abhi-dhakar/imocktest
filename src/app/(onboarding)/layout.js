@@ -8,6 +8,13 @@ export default async function OnboardingLayout({ children }) {
     redirect("/login");
   }
 
+  // Admins don't need onboarding
+  const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+
+  if (isAdmin) {
+    redirect("/dashboard");
+  }
+
   if (user.hasOnboarded) {
     redirect("/dashboard");
   }

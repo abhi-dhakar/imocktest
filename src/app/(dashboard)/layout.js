@@ -10,8 +10,15 @@ export default async function DashboardLayout({ children }) {
     redirect("/login");
   }
 
-  // Force onboarding if not done
-  if (!user.hasOnboarded) {
+  // Banned users can't access dashboard
+  if (user.isBanned) {
+    redirect("/banned");
+  }
+
+  const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+
+  // Force onboarding only for regular users
+  if (!isAdmin && !user.hasOnboarded) {
     redirect("/onboarding");
   }
 
