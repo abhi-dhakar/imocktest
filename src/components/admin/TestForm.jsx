@@ -1,0 +1,427 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { TEST_TYPES, ACCESS_TYPES } from "@/lib/constants";
+
+function slugify(text) {
+  return (
+    text
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, "")
+      .replace(/[\s_-]+/g, "-")
+      .replace(/^-+|-+$/g, "") +
+    "-" +
+    Date.now().toString(36).slice(-4)
+  );
+}
+
+export default function TestForm({ test, exams }) {
+  const router = useRouter();
+  const isEdit = !!test;
+
+  const [formData, setFormData] = useState({
+    title: test?.title || "",
+    slug: test?.slug || "",
+    description: test?.description || "",
+    instructions:
+      test?.instructions ||
+      "1. This test has a time limit. Do not refresh the page.\n2. Each question carries specified positive and negative marks.\n3. You can mark questions for review and come back later.\n4. Click submit when you finish or when time runs out.",
+    examId: test?.examId || "",
+    levelId: test?.levelId || "",
+    testType: test?.testType || "FULL_MOCK",
+    accessType: test?.accessType || "FREE",
+    duration: test?.duration || 60,
+    totalMarks: test?.totalMarks || 100,
+    totalQuestions: test?.totalQuestions || 25,
+    passingMarks: test?.passingMarks || 40,
+    maxAttempts: test?.maxAttempts || 0,
+    language: test?.language || "English",
+    isRandomized: test?.isRandomized ?? false,
+    showResultsAfter: test?.showResultsAfter ?? true,
+  });
+
+  const [levels, setLevels] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!formData.examId) {
+      setLevels([]);
+      return;
+    }
+    fetch(`/api/admin/exams/${formData.examId}/levels`)
+      .then((r) => r.json())
+      .then((d) => setLevels(d.levels || []));
+  }, [formData.examId]);
+
+  const handleChange = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (field === "title" && !isEdit) {
+      setFormData((prev) => ({ ...prev, title: value, slug: slugify(value) }));
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+
+    if (!formData.title.trim() || !formData.examId) {
+      setError("Title and exam are required");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const url = isEdit ? `/api/admin/tests/${test.id}` : "/api/admin/tests";
+      const method = isEdit ? "PATCH" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed");
+
+      // Redirect to test details to add questions
+      router.push(`/admin/tests/${data.test.id}`);
+      router.refresh();
+    } catch (err) {
+      setError(err.message);
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6">
+      <div>
+        <Link
+          href="/admin/tests"
+          className="text-sm text-primary hover:underline inline-flex items-center gap-1 mb-4"
+        >
+          ← Back to Tests
+        </Link>
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold">
+          {isEdit ? "Edit Test" : "Create Test"}
+        </h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+          {isEdit
+            ? "Update test configuration"
+            : "Set up your mock test. You'll add questions after this step."}
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Basic Info */}
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+          <h3 className="font-bold">Basic Information</h3>
+
+          <div>
+            <label className="block text-sm font-semibold mb-1.5">
+              Test Title <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={formData.title}
+              onChange={(e) => handleChange("title", e.target.value)}
+              placeholder="e.g., JEE Main Mock Test 1"
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:border-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold mb-1.5">
+              Description
+            </label>
+            <textarea
+              value={formData.description}
+              onChange={(e) => handleChange("description", e.target.value)}
+              placeholder="Brief description of this test..."
+              rows={2}
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:border-primary resize-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold mb-1.5">
+              Instructions
+            </label>
+            <textarea
+              value={formData.instructions}
+              onChange={(e) => handleChange("instructions", e.target.value)}
+              placeholder="Instructions shown before test starts..."
+              rows={5}
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:border-primary resize-none text-sm"
+            />
+          </div>
+        </div>
+
+        {/* Categorization */}
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+          <h3 className="font-bold">Categorization</h3>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-semibold mb-1.5">
+                Exam <span className="text-red-500">*</span>
+              </label>
+              <select
+                required
+                value={formData.examId}
+                onChange={(e) => {
+                  handleChange("examId", e.target.value);
+                  handleChange("levelId", "");
+                }}
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer"
+              >
+                <option value="">Select exam</option>
+                {exams.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.icon} {e.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold mb-1.5">
+                Level
+              </label>
+              <select
+                value={formData.levelId}
+                onChange={(e) => handleChange("levelId", e.target.value)}
+                disabled={!formData.examId}
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer disabled:opacity-50"
+              >
+                <option value="">No level (independent)</option>
+                {levels.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.badge} Level {l.number} - {l.name}
+                  </option>
+                ))}
+              </select>
+              {formData.examId && levels.length === 0 && (
+                <p className="text-xs text-gray-500 mt-1">
+                  No levels yet.{" "}
+                  <Link
+                    href="/admin/tests/levels"
+                    className="text-primary hover:underline"
+                  >
+                    Create levels
+                  </Link>
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold mb-2">
+              Test Type
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {TEST_TYPES.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => handleChange("testType", t.value)}
+                  className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                    formData.testType === t.value
+                      ? "border-primary bg-primary/5"
+                      : "border-gray-200 dark:border-slate-800 hover:border-primary/50"
+                  }`}
+                >
+                  <div className="text-lg">{t.icon}</div>
+                  <div className="font-semibold text-sm">{t.label}</div>
+                  <div className="text-xs text-gray-500 mt-0.5">
+                    {t.description}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold mb-2">Access</label>
+            <div className="grid grid-cols-2 gap-2">
+              {ACCESS_TYPES.map((a) => (
+                <button
+                  key={a.value}
+                  type="button"
+                  onClick={() => handleChange("accessType", a.value)}
+                  className={`p-3 rounded-xl border-2 text-center transition-all cursor-pointer ${
+                    formData.accessType === a.value
+                      ? "border-primary bg-primary/5"
+                      : "border-gray-200 dark:border-slate-800 hover:border-primary/50"
+                  }`}
+                >
+                  <div className="text-lg">{a.icon}</div>
+                  <div className="font-semibold text-sm">{a.label}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Configuration */}
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+          <h3 className="font-bold">Configuration</h3>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">
+                Duration (min)
+              </label>
+              <input
+                type="number"
+                value={formData.duration}
+                onChange={(e) =>
+                  handleChange("duration", parseInt(e.target.value) || 0)
+                }
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">
+                Total Questions
+              </label>
+              <input
+                type="number"
+                value={formData.totalQuestions}
+                onChange={(e) =>
+                  handleChange("totalQuestions", parseInt(e.target.value) || 0)
+                }
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">
+                Total Marks
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                value={formData.totalMarks}
+                onChange={(e) =>
+                  handleChange("totalMarks", parseFloat(e.target.value) || 0)
+                }
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">
+                Passing Marks
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                value={formData.passingMarks}
+                onChange={(e) =>
+                  handleChange("passingMarks", parseFloat(e.target.value) || 0)
+                }
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">
+                Max Attempts
+              </label>
+              <input
+                type="number"
+                value={formData.maxAttempts}
+                onChange={(e) =>
+                  handleChange("maxAttempts", parseInt(e.target.value) || 0)
+                }
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+              />
+              <p className="text-xs text-gray-500 mt-1">0 = unlimited</p>
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">
+                Language
+              </label>
+              <select
+                value={formData.language}
+                onChange={(e) => handleChange("language", e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm cursor-pointer"
+              >
+                <option value="English">English</option>
+                <option value="Hindi">Hindi</option>
+                <option value="Bilingual">Bilingual</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-2">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formData.isRandomized}
+                onChange={(e) => handleChange("isRandomized", e.target.checked)}
+                className="mt-1 h-4 w-4 rounded cursor-pointer"
+              />
+              <div>
+                <div className="font-semibold text-sm">Randomize Questions</div>
+                <div className="text-xs text-gray-500">
+                  Show questions in random order for each student (anti-cheat)
+                </div>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formData.showResultsAfter}
+                onChange={(e) =>
+                  handleChange("showResultsAfter", e.target.checked)
+                }
+                className="mt-1 h-4 w-4 rounded cursor-pointer"
+              />
+              <div>
+                <div className="font-semibold text-sm">
+                  Show Results Immediately
+                </div>
+                <div className="text-xs text-gray-500">
+                  Show score and answers right after submission
+                </div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        {error && (
+          <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5">
+            {error}
+          </div>
+        )}
+
+        <div className="flex gap-3">
+          <button
+            type="submit"
+            disabled={loading}
+            className="bg-primary hover:bg-primary-hover text-white font-semibold px-6 py-2.5 rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            {loading
+              ? "Saving..."
+              : isEdit
+                ? "Save Changes"
+                : "Create Test & Add Questions →"}
+          </button>
+          <Link
+            href="/admin/tests"
+            className="px-6 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 font-semibold"
+          >
+            Cancel
+          </Link>
+        </div>
+      </form>
+    </div>
+  );
+}

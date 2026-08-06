@@ -17,11 +17,11 @@ model User {
   role          String    @default("STUDENT")
   isPremium     Boolean   @default(false)
   isBanned      Boolean   @default(false)
-  
+
   // Onboarding
   hasOnboarded  Boolean   @default(false)
   targetExamId  String?
-  
+
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -101,7 +101,8 @@ model Exam {
 
   subjects Subject[]
   tests    Test[]
-  users    User[]     // ← ADD THIS
+  users    User[]
+  levels   Level[]
 
   @@map("exams")
 }
@@ -196,27 +197,62 @@ enum Difficulty {
   HARD
 }
 
+// ==================== LEVELS ====================
+
+model Level {
+  id               String   @id @default(cuid())
+  examId           String
+  number           Int
+  name             String
+  description      String?
+  badge            String?
+  isPremium        Boolean  @default(false)
+  minScoreToUnlock Int      @default(60)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  exam  Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
+  tests Test[]
+
+  @@unique([examId, number])
+  @@map("levels")
+}
+
 // ==================== TEST ====================
 
 model Test {
-  id             String     @id @default(cuid())
-  title          String
-  slug           String     @unique
-  description    String?
-  examId         String
-  duration       Int
-  totalMarks     Float
-  totalQuestions Int
-  status         TestStatus @default(DRAFT)
-  scheduledAt    DateTime?
-  isRandomized   Boolean    @default(false)
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  id               String     @id @default(cuid())
+  title            String
+  slug             String     @unique
+  description      String?
+  instructions     String?
+  examId           String
+  levelId          String?
+  testType         TestType   @default(FULL_MOCK)
+  accessType       AccessType @default(FREE)
+  duration         Int
+  totalMarks       Float
+  totalQuestions   Int
+  passingMarks     Float?
+  maxAttempts      Int        @default(0)
+  language         String     @default("English")
+  status           TestStatus @default(DRAFT)
+  scheduledAt      DateTime?
+  publishedAt      DateTime?
+  isRandomized     Boolean    @default(false)
+  showResultsAfter Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
 
   exam          Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  level         Level?         @relation(fields: [levelId], references: [id], onDelete: SetNull)
   testQuestions TestQuestion[]
   testAttempts  TestAttempt[]
 
+  @@index([examId])
+  @@index([levelId])
+  @@index([status])
   @@map("tests")
 }
 
@@ -230,7 +266,22 @@ model TestQuestion {
   question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@unique([testId, questionId])
+  @@index([testId])
   @@map("test_questions")
+}
+
+enum TestType {
+  FULL_MOCK
+  SECTIONAL
+  CHAPTER
+  TOPIC
+  PREVIOUS_YEAR
+  CUSTOM
+}
+
+enum AccessType {
+  FREE
+  PREMIUM
 }
 
 enum TestStatus {
@@ -262,6 +313,8 @@ model TestAttempt {
 
   test Test @relation(fields: [testId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
+  @@index([testId])
   @@map("test_attempts")
 }
 
