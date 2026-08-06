@@ -1,0 +1,104 @@
+import { notFound, redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
+import ExamClient from "./ExamClient";
+
+export default async function AttemptPage({ params }) {
+  const { id, attemptId } = await params;
+  const user = await getCurrentUser();
+
+  // Fetch attempt
+  const attempt = await db.testAttempt.findUnique({
+    where: { id: attemptId },
+  });
+
+  if (!attempt) notFound();
+
+  // Security: must be owner
+  if (attempt.userId !== user.id) {
+    redirect("/dashboard/tests");
+  }
+
+  // Already submitted
+  if (attempt.status !== "IN_PROGRESS") {
+    redirect(`/dashboard/tests/${id}/result/${attemptId}`);
+  }
+
+  // Fetch test
+  const test = await db.test.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      title: true,
+      duration: true,
+      totalMarks: true,
+      totalQuestions: true,
+      isRandomized: true,
+      showResultsAfter: true,
+      testType: true,
+    },
+  });
+
+  if (!test) notFound();
+
+  // Fetch questions in order
+  const responses = attempt.responses || {};
+  const questionOrder = responses.questionOrder || [];
+
+  const testQuestions = await db.testQuestion.findMany({
+    where: { testId: id },
+    include: {
+      question: {
+        select: {
+          id: true,
+          text: true,
+          images: true,
+          type: true,
+          options: true,
+          difficulty: true,
+          positiveMarks: true,
+          negativeMarks: true,
+          timeEstimate: true,
+          // NOT including correctAnswer or explanation
+        },
+      },
+    },
+    orderBy: { order: "asc" },
+  });
+
+  // Sort questions by randomized order if exists
+  let questions = testQuestions.map((tq) => tq.question);
+  if (questionOrder.length > 0) {
+    const orderMap = {};
+    questionOrder.forEach((qId, idx) => {
+      orderMap[qId] = idx;
+    });
+    questions = questions.sort(
+      (a, b) => (orderMap[a.id] ?? 999) - (orderMap[b.id] ?? 999),
+    );
+  }
+
+  // Calculate time remaining
+  const startedAt = new Date(attempt.startedAt).getTime();
+  const durationMs = test.duration * 60 * 1000;
+  const elapsed = Date.now() - startedAt;
+  const timeRemainingSeconds = Math.max(
+    0,
+    Math.floor((durationMs - elapsed) / 1000),
+  );
+
+  // Auto-submit if time is up
+  if (timeRemainingSeconds === 0) {
+    redirect(`/dashboard/tests/${id}/result/${attemptId}`);
+  }
+
+  return (
+    <ExamClient
+      test={test}
+      attempt={attempt}
+      questions={questions}
+      timeRemainingSeconds={timeRemainingSeconds}
+      savedResponses={responses}
+    />
+  );
+}

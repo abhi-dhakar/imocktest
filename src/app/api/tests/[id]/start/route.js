@@ -1,0 +1,111 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
+
+export async function POST(request, { params }) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { id } = await params;
+
+    // Get test with questions
+    const test = await db.test.findUnique({
+      where: { id },
+      include: {
+        testQuestions: {
+          orderBy: { order: "asc" },
+          select: { questionId: true, order: true },
+        },
+      },
+    });
+
+    if (!test) {
+      return NextResponse.json({ error: "Test not found" }, { status: 404 });
+    }
+
+    if (test.status !== "PUBLISHED") {
+      return NextResponse.json(
+        { error: "Test is not available" },
+        { status: 403 },
+      );
+    }
+
+    if (test.testQuestions.length === 0) {
+      return NextResponse.json(
+        { error: "This test has no questions yet" },
+        { status: 400 },
+      );
+    }
+
+    // Check premium access
+    if (test.accessType === "PREMIUM" && !user.isPremium) {
+      return NextResponse.json(
+        { error: "Premium access required" },
+        { status: 403 },
+      );
+    }
+
+    // Check for existing in-progress attempt
+    const existingAttempt = await db.testAttempt.findFirst({
+      where: {
+        userId: user.id,
+        testId: test.id,
+        status: "IN_PROGRESS",
+      },
+    });
+
+    if (existingAttempt) {
+      return NextResponse.json({ attempt: existingAttempt });
+    }
+
+    // Check max attempts
+    if (test.maxAttempts > 0) {
+      const attemptCount = await db.testAttempt.count({
+        where: {
+          userId: user.id,
+          testId: test.id,
+          status: "SUBMITTED",
+        },
+      });
+
+      if (attemptCount >= test.maxAttempts) {
+        return NextResponse.json(
+          { error: "Maximum attempts reached" },
+          { status: 403 },
+        );
+      }
+    }
+
+    // Get question order (randomize if enabled)
+    let questionOrder = test.testQuestions.map((tq) => tq.questionId);
+    if (test.isRandomized) {
+      questionOrder = questionOrder.sort(() => Math.random() - 0.5);
+    }
+
+    // Create new attempt
+    const attempt = await db.testAttempt.create({
+      data: {
+        userId: user.id,
+        testId: test.id,
+        status: "IN_PROGRESS",
+        responses: {
+          questionOrder,
+          answers: {},
+          markedForReview: [],
+          visited: [],
+        },
+      },
+    });
+
+    return NextResponse.json({ attempt });
+  } catch (error) {
+    console.error("Start test error:", error);
+    return NextResponse.json(
+      { error: error.message || "Failed to start test" },
+      { status: 500 },
+    );
+  }
+}
