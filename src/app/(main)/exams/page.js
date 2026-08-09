@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import SearchBar from "@/components/SearchBar";
+import ExamCard from "@/components/exams/ExamCardClient";
 
 export const metadata = {
   title: "All Exams - iMockTest",
@@ -212,85 +213,4 @@ export default async function ExamsPage({ searchParams }) {
   );
 }
 
-// ─── Exam Card ─────────────────────────────────────────
-function ExamCard({ exam, isLoggedIn }) {
-  return (
-    <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all group">
-      {/* Card Header */}
-      <div className="p-5 sm:p-6">
-        <div className="flex items-start gap-4">
-          <div className="text-4xl flex-shrink-0">{exam.icon || "📝"}</div>
-          <div className="flex-1 min-w-0">
-            <h3 className="font-heading text-lg font-bold group-hover:text-primary transition-colors">
-              {exam.name}
-            </h3>
-            {exam.description && (
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">
-                {exam.description}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Stats */}
-        <div className="flex items-center gap-4 mt-4 text-xs text-gray-500">
-          <div className="flex items-center gap-1.5">
-            <span className="text-primary">📝</span>
-            <span>
-              <strong className="text-gray-700 dark:text-gray-300">
-                {exam._count.tests}
-              </strong>{" "}
-              Tests
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-primary">📚</span>
-            <span>
-              <strong className="text-gray-700 dark:text-gray-300">
-                {exam._count.subjects}
-              </strong>{" "}
-              Subjects
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-primary">👥</span>
-            <span>
-              <strong className="text-gray-700 dark:text-gray-300">
-                {exam._count.users.toLocaleString("en-IN")}
-              </strong>{" "}
-              Students
-            </span>
-          </div>
-        </div>
-
-        {/* Category Tag */}
-        {exam.category && (
-          <div className="mt-3">
-            <span className="text-xs font-semibold bg-primary/10 text-primary px-2.5 py-1 rounded-full">
-              {exam.category}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Card Footer */}
-      <div className="border-t border-gray-100 dark:border-slate-800 p-4 bg-gray-50/50 dark:bg-slate-800/30">
-        {isLoggedIn ? (
-          <Link
-            href="/dashboard/change-exam"
-            className="w-full block text-center bg-primary hover:bg-primary-hover text-white font-semibold py-2.5 rounded-xl text-sm transition-colors"
-          >
-            Select This Exam →
-          </Link>
-        ) : (
-          <Link
-            href="/signup"
-            className="w-full block text-center bg-primary hover:bg-primary-hover text-white font-semibold py-2.5 rounded-xl text-sm transition-colors"
-          >
-            Sign Up to Start →
-          </Link>
-        )}
-      </div>
-    </div>
-  );
-}
+// ExamCard moved to client component at src/components/exams/ExamCardClient.jsx

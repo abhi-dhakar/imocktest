@@ -6,24 +6,25 @@ import { TEST_TYPES } from "@/lib/constants";
 
 export default function TestsList({
   levels,
-  testsWithoutLevel,
+  allTests,
+  subjects,
   userAttempts,
   unlockedLevels,
   user,
+  filter,
+  onFilterChange,
 }) {
+  const [activeTab, setActiveTab] = useState("full_mock");
   const [expandedLevels, setExpandedLevels] = useState(
     new Set(levels.slice(0, 2).map((l) => l.id)),
   );
-  const [filter, setFilter] = useState("all");
+
+  // For subject/chapter/topic drill-down
+  const [selectedSubjectId, setSelectedSubjectId] = useState(null);
+  const [selectedChapterId, setSelectedChapterId] = useState(null);
+  const [selectedTopicId, setSelectedTopicId] = useState(null);
 
   const attemptedIds = new Set(userAttempts.map((a) => a.testId));
-
-  const toggleLevel = (id) => {
-    const newSet = new Set(expandedLevels);
-    if (newSet.has(id)) newSet.delete(id);
-    else newSet.add(id);
-    setExpandedLevels(newSet);
-  };
 
   const filterTests = (tests) => {
     if (filter === "attempted")
@@ -33,56 +34,555 @@ export default function TestsList({
     return tests;
   };
 
-  if (levels.length === 0 && testsWithoutLevel.length === 0) {
-    return (
-      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-12 text-center">
-        <div className="text-4xl mb-3">📝</div>
-        <h3 className="font-bold text-lg mb-2">No tests available yet</h3>
-        <p className="text-sm text-gray-500">
-          Check back soon! Admins are adding tests for this exam.
-        </p>
-      </div>
+  // Categorize tests
+  const fullMockTests = allTests.filter((t) => t.testType === "FULL_MOCK");
+  const pyqTests = allTests.filter((t) => t.testType === "PREVIOUS_YEAR");
+  const sectionalTests = allTests.filter((t) => t.testType === "SECTIONAL");
+  const chapterTests = allTests.filter((t) => t.testType === "CHAPTER");
+  const topicTests = allTests.filter((t) => t.testType === "TOPIC");
+
+  const tabs = [
+    {
+      key: "full_mock",
+      label: "Full Test",
+      icon: "📝",
+      count: fullMockTests.length,
+    },
+    { key: "pyq", label: "PYQ Test", icon: "📜", count: pyqTests.length },
+    {
+      key: "subject",
+      label: "Subject Test",
+      icon: "📚",
+      count: sectionalTests.length,
+    },
+    {
+      key: "chapter",
+      label: "Chapter Test",
+      icon: "📖",
+      count: chapterTests.length,
+    },
+    { key: "topic", label: "Topic Test", icon: "📄", count: topicTests.length },
+  ];
+
+  const handleTabChange = (key) => {
+    setActiveTab(key);
+    setSelectedSubjectId(null);
+    setSelectedChapterId(null);
+    setSelectedTopicId(null);
+  };
+
+  const toggleLevel = (id) => {
+    const s = new Set(expandedLevels);
+    s.has(id) ? s.delete(id) : s.add(id);
+    setExpandedLevels(s);
+  };
+
+  // Match tests to subject/chapter/topic by title
+  const matchTestsByName = (name, tests) => {
+    return tests.filter((t) =>
+      t.title.toLowerCase().includes(name.toLowerCase()),
     );
-  }
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-2">
-        {[
-          { key: "all", label: "All Tests", icon: "📋" },
-          { key: "attempted", label: "Attempted", icon: "✅" },
-          { key: "unattempted", label: "Unattempted", icon: "⏳" },
-        ].map((tab) => (
+    <div className="space-y-5">
+      {/* Tabs */}
+      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+        {tabs.map((tab) => (
           <button
             key={tab.key}
-            onClick={() => setFilter(tab.key)}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
-              filter === tab.key
+            onClick={() => handleTabChange(tab.key)}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              activeTab === tab.key
                 ? "bg-primary text-white shadow-lg shadow-primary/20"
                 : "bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-gray-600 dark:text-gray-400 hover:border-primary/50"
             }`}
           >
-            {tab.icon} {tab.label}
+            <span>{tab.icon}</span>
+            <span>{tab.label}</span>
+            <span
+              className={`text-xs px-1.5 py-0.5 rounded-full ${
+                activeTab === tab.key
+                  ? "bg-white/20"
+                  : "bg-gray-100 dark:bg-slate-800"
+              }`}
+            >
+              {tab.count}
+            </span>
           </button>
         ))}
       </div>
 
-      {/* Levels */}
+      {/* Filter: moved to page header; TestsList accepts `filter` prop */}
+
+      {/* ═══════════════════════════════════════════════════ */}
+      {/* FULL MOCK TAB                                      */}
+      {/* ═══════════════════════════════════════════════════ */}
+      {activeTab === "full_mock" && (
+        <FullMockSection
+          levels={levels}
+          fullMockTests={fullMockTests}
+          userAttempts={userAttempts}
+          unlockedLevels={unlockedLevels}
+          attemptedIds={attemptedIds}
+          expandedLevels={expandedLevels}
+          toggleLevel={toggleLevel}
+          filterTests={filterTests}
+          filter={filter}
+          user={user}
+        />
+      )}
+
+      {/* ═══════════════════════════════════════════════════ */}
+      {/* PYQ TAB                                            */}
+      {/* ═══════════════════════════════════════════════════ */}
+      {activeTab === "pyq" && (
+        <>
+          {filterTests(pyqTests).length === 0 ? (
+            <EmptyState
+              icon="📜"
+              title="No PYQ Tests"
+              text="Previous year tests will appear here once added."
+            />
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filterTests(pyqTests).map((test) => (
+                <TestCard
+                  key={test.id}
+                  test={test}
+                  isAttempted={attemptedIds.has(test.id)}
+                  userAttempt={userAttempts.find((a) => a.testId === test.id)}
+                  user={user}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ═══════════════════════════════════════════════════ */}
+      {/* SUBJECT TAB                                        */}
+      {/* Click subject → show tests                         */}
+      {/* ═══════════════════════════════════════════════════ */}
+      {activeTab === "subject" && (
+        <>
+          {!selectedSubjectId ? (
+            // Show all subjects
+            <div>
+              <h2 className="font-heading text-lg font-bold mb-4">
+                📚 Select a Subject
+              </h2>
+              {subjects.length === 0 ? (
+                <EmptyState
+                  icon="📚"
+                  title="No Subjects"
+                  text="Subjects will appear here once added."
+                />
+              ) : (
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {subjects.map((subject) => {
+                    const subTests = matchTestsByName(
+                      subject.name,
+                      sectionalTests,
+                    );
+                    const done = subTests.filter((t) =>
+                      attemptedIds.has(t.id),
+                    ).length;
+                    const progress =
+                      subTests.length > 0
+                        ? Math.round((done / subTests.length) * 100)
+                        : 0;
+
+                    return (
+                      <SelectionCard
+                        key={subject.id}
+                        icon="📚"
+                        title={subject.name}
+                        subtitle={`${subTests.length} tests`}
+                        done={done}
+                        progress={progress}
+                        color="primary"
+                        onClick={() => setSelectedSubjectId(subject.id)}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            // Show tests for selected subject
+            <SelectedView
+              backLabel="All Subjects"
+              onBack={() => setSelectedSubjectId(null)}
+              title={subjects.find((s) => s.id === selectedSubjectId)?.name}
+              icon="📚"
+            >
+              {(() => {
+                const subject = subjects.find(
+                  (s) => s.id === selectedSubjectId,
+                );
+                const tests = filterTests(
+                  matchTestsByName(subject?.name || "", sectionalTests),
+                );
+                return tests.length === 0 ? (
+                  <EmptyState
+                    icon="📝"
+                    title="No Tests"
+                    text={`No ${filter !== "all" ? filter : ""} tests for this subject.`}
+                  />
+                ) : (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {tests.map((test) => (
+                      <TestCard
+                        key={test.id}
+                        test={test}
+                        isAttempted={attemptedIds.has(test.id)}
+                        userAttempt={userAttempts.find(
+                          (a) => a.testId === test.id,
+                        )}
+                        user={user}
+                      />
+                    ))}
+                  </div>
+                );
+              })()}
+            </SelectedView>
+          )}
+        </>
+      )}
+
+      {/* ═══════════════════════════════════════════════════ */}
+      {/* CHAPTER TAB                                        */}
+      {/* Show chapters grouped by subject → click → tests   */}
+      {/* ═══════════════════════════════════════════════════ */}
+      {activeTab === "chapter" && (
+        <>
+          {!selectedChapterId ? (
+            // Show all chapters grouped by subject
+            <div className="space-y-6">
+              {subjects.map((subject) => {
+                const chaptersWithTests = subject.chapters.filter(
+                  (ch) => matchTestsByName(ch.name, chapterTests).length > 0,
+                );
+                if (
+                  chaptersWithTests.length === 0 &&
+                  subject.chapters.length === 0
+                )
+                  return null;
+
+                return (
+                  <div key={subject.id}>
+                    {/* Subject heading */}
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                        📚
+                      </div>
+                      <h3 className="font-heading font-bold text-base">
+                        {subject.name}
+                      </h3>
+                      <span className="text-xs text-gray-400">
+                        {subject.chapters.length} chapters
+                      </span>
+                    </div>
+
+                    {subject.chapters.length === 0 ? (
+                      <p className="text-sm text-gray-500 ml-10 mb-4">
+                        No chapters
+                      </p>
+                    ) : (
+                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 ml-0 sm:ml-10 mb-2">
+                        {subject.chapters.map((chapter) => {
+                          const chTests = matchTestsByName(
+                            chapter.name,
+                            chapterTests,
+                          );
+                          const done = chTests.filter((t) =>
+                            attemptedIds.has(t.id),
+                          ).length;
+                          const progress =
+                            chTests.length > 0
+                              ? Math.round((done / chTests.length) * 100)
+                              : 0;
+
+                          return (
+                            <SelectionCard
+                              key={chapter.id}
+                              icon="📖"
+                              title={chapter.name}
+                              subtitle={`${chTests.length} tests`}
+                              done={done}
+                              progress={progress}
+                              color="indigo"
+                              onClick={() => setSelectedChapterId(chapter.id)}
+                              small
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {subjects.every((s) => s.chapters.length === 0) && (
+                <EmptyState
+                  icon="📖"
+                  title="No Chapters"
+                  text="Chapters will appear here once added."
+                />
+              )}
+            </div>
+          ) : (
+            // Show tests for selected chapter
+            (() => {
+              const chapter = subjects
+                .flatMap((s) => s.chapters)
+                .find((c) => c.id === selectedChapterId);
+              const parentSubject = subjects.find((s) =>
+                s.chapters.some((c) => c.id === selectedChapterId),
+              );
+
+              return (
+                <SelectedView
+                  backLabel={`${parentSubject?.name || ""} Chapters`}
+                  onBack={() => setSelectedChapterId(null)}
+                  title={chapter?.name}
+                  icon="📖"
+                >
+                  {(() => {
+                    const tests = filterTests(
+                      matchTestsByName(chapter?.name || "", chapterTests),
+                    );
+                    return tests.length === 0 ? (
+                      <EmptyState
+                        icon="📝"
+                        title="No Tests"
+                        text={`No ${filter !== "all" ? filter : ""} tests for this chapter.`}
+                      />
+                    ) : (
+                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {tests.map((test) => (
+                          <TestCard
+                            key={test.id}
+                            test={test}
+                            isAttempted={attemptedIds.has(test.id)}
+                            userAttempt={userAttempts.find(
+                              (a) => a.testId === test.id,
+                            )}
+                            user={user}
+                          />
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </SelectedView>
+              );
+            })()
+          )}
+        </>
+      )}
+
+      {/* ═══════════════════════════════════════════════════ */}
+      {/* TOPIC TAB                                          */}
+      {/* Show topics grouped by subject → chapter → click   */}
+      {/* ═══════════════════════════════════════════════════ */}
+      {activeTab === "topic" && (
+        <>
+          {!selectedTopicId ? (
+            <div className="space-y-6">
+              {subjects.map((subject) => {
+                const allTopics = subject.chapters.flatMap((ch) =>
+                  ch.topics.map((t) => ({ ...t, chapterName: ch.name })),
+                );
+                if (allTopics.length === 0) return null;
+
+                return (
+                  <div key={subject.id}>
+                    {/* Subject heading */}
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                        📚
+                      </div>
+                      <h3 className="font-heading font-bold text-base">
+                        {subject.name}
+                      </h3>
+                    </div>
+
+                    {/* Chapters inside */}
+                    <div className="space-y-4 ml-0 sm:ml-10">
+                      {subject.chapters.map((chapter) => {
+                        if (chapter.topics.length === 0) return null;
+
+                        return (
+                          <div key={chapter.id}>
+                            {/* Chapter sub-heading */}
+                            <div className="flex items-center gap-2 mb-2">
+                              <span className="text-sm">📖</span>
+                              <h4 className="font-semibold text-sm text-gray-600 dark:text-gray-400">
+                                {chapter.name}
+                              </h4>
+                              <span className="text-xs text-gray-400">
+                                {chapter.topics.length} topics
+                              </span>
+                            </div>
+
+                            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 ml-0 sm:ml-6">
+                              {chapter.topics.map((topic) => {
+                                const tTests = matchTestsByName(
+                                  topic.name,
+                                  topicTests,
+                                );
+                                const done = tTests.filter((t) =>
+                                  attemptedIds.has(t.id),
+                                ).length;
+                                const progress =
+                                  tTests.length > 0
+                                    ? Math.round((done / tTests.length) * 100)
+                                    : 0;
+
+                                return (
+                                  <SelectionCard
+                                    key={topic.id}
+                                    icon="📄"
+                                    title={topic.name}
+                                    subtitle={`${tTests.length} tests`}
+                                    done={done}
+                                    progress={progress}
+                                    color="teal"
+                                    onClick={() => setSelectedTopicId(topic.id)}
+                                    small
+                                  />
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {subjects.every((s) =>
+                s.chapters.every((c) => c.topics.length === 0),
+              ) && (
+                <EmptyState
+                  icon="📄"
+                  title="No Topics"
+                  text="Topics will appear here once added."
+                />
+              )}
+            </div>
+          ) : (
+            // Show tests for selected topic
+            (() => {
+              const topic = subjects
+                .flatMap((s) => s.chapters.flatMap((c) => c.topics))
+                .find((t) => t.id === selectedTopicId);
+              const parentChapter = subjects
+                .flatMap((s) => s.chapters)
+                .find((c) => c.topics.some((t) => t.id === selectedTopicId));
+              const parentSubject = subjects.find((s) =>
+                s.chapters.some((c) =>
+                  c.topics.some((t) => t.id === selectedTopicId),
+                ),
+              );
+
+              return (
+                <SelectedView
+                  backLabel="All Topics"
+                  onBack={() => setSelectedTopicId(null)}
+                  title={topic?.name}
+                  icon="📄"
+                  breadcrumbs={[
+                    parentSubject?.name,
+                    parentChapter?.name,
+                  ].filter(Boolean)}
+                >
+                  {(() => {
+                    const tests = filterTests(
+                      matchTestsByName(topic?.name || "", topicTests),
+                    );
+                    return tests.length === 0 ? (
+                      <EmptyState
+                        icon="📝"
+                        title="No Tests"
+                        text={`No ${filter !== "all" ? filter : ""} tests for this topic.`}
+                      />
+                    ) : (
+                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {tests.map((test) => (
+                          <TestCard
+                            key={test.id}
+                            test={test}
+                            isAttempted={attemptedIds.has(test.id)}
+                            userAttempt={userAttempts.find(
+                              (a) => a.testId === test.id,
+                            )}
+                            user={user}
+                          />
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </SelectedView>
+              );
+            })()
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ═════════════════════════════════════════════════════════════
+// FULL MOCK SECTION
+// ═════════════════════════════════════════════════════════════
+function FullMockSection({
+  levels,
+  fullMockTests,
+  userAttempts,
+  unlockedLevels,
+  attemptedIds,
+  expandedLevels,
+  toggleLevel,
+  filterTests,
+  filter,
+  user,
+}) {
+  const levelTestIds = new Set(levels.flatMap((l) => l.tests.map((t) => t.id)));
+  const noLevelTests = fullMockTests.filter((t) => !levelTestIds.has(t.id));
+
+  if (levels.length === 0 && noLevelTests.length === 0) {
+    return (
+      <EmptyState
+        icon="📝"
+        title="No Full Mock Tests"
+        text="Full mock tests will appear here once added."
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-4">
       {levels.map((level) => {
         const isUnlocked = unlockedLevels.has(level.id);
         const isPremiumLocked = level.isPremium && !user.isPremium;
         const isLocked = !isUnlocked || isPremiumLocked;
         const isExpanded = expandedLevels.has(level.id);
-        const filteredTests = filterTests(level.tests);
-
-        const levelAttempts = userAttempts.filter(
-          (a) => a.test.levelId === level.id,
+        const levelFullMocks = level.tests.filter(
+          (t) => t.testType === "FULL_MOCK",
+        );
+        const filteredTests = filterTests(levelFullMocks);
+        const levelAttempts = userAttempts.filter((a) =>
+          levelFullMocks.some((t) => t.id === a.testId),
         );
         const levelProgress =
-          level.tests.length > 0
-            ? Math.round((levelAttempts.length / level.tests.length) * 100)
+          levelFullMocks.length > 0
+            ? Math.round((levelAttempts.length / levelFullMocks.length) * 100)
             : 0;
+
+        if (levelFullMocks.length === 0) return null;
 
         return (
           <div
@@ -95,7 +595,6 @@ export default function TestsList({
                   : "border-gray-200 dark:border-slate-800"
             }`}
           >
-            {/* Level Header */}
             <button
               onClick={() => !isLocked && toggleLevel(level.id)}
               disabled={isLocked}
@@ -106,13 +605,12 @@ export default function TestsList({
               }`}
             >
               <div
-                className={`text-3xl flex-shrink-0 h-14 w-14 rounded-2xl flex items-center justify-center ${
+                className={`text-3xl h-14 w-14 rounded-2xl flex items-center justify-center flex-shrink-0 ${
                   isLocked ? "bg-gray-100 dark:bg-slate-800" : "bg-primary/10"
                 }`}
               >
                 {isLocked ? "🔒" : level.badge || "🏆"}
               </div>
-
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-heading text-lg font-bold">
@@ -124,16 +622,10 @@ export default function TestsList({
                     </span>
                   )}
                 </div>
-
-                <div className="flex items-center gap-4 text-xs text-gray-500 mt-1.5">
-                  <span>{level.tests.length} tests</span>
-                  <span>
-                    {levelAttempts.length}/{level.tests.length} completed
-                  </span>
+                <div className="text-xs text-gray-500 mt-1">
+                  {levelFullMocks.length} tests • {levelAttempts.length} done
                 </div>
-
-                {/* Level Progress */}
-                {!isLocked && level.tests.length > 0 && (
+                {!isLocked && levelFullMocks.length > 0 && (
                   <div className="flex items-center gap-2 mt-2">
                     <div className="flex-1 max-w-[200px] h-1.5 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div
@@ -146,16 +638,14 @@ export default function TestsList({
                     </span>
                   </div>
                 )}
-
                 {isLocked && (
-                  <div className="text-xs text-red-500 mt-1.5 font-medium">
+                  <div className="text-xs text-red-500 mt-1 font-medium">
                     {isPremiumLocked
                       ? "Upgrade to Premium to unlock"
-                      : `Score ${level.minScoreToUnlock}%+ in previous level to unlock`}
+                      : `Score ${level.minScoreToUnlock}%+ in previous level`}
                   </div>
                 )}
               </div>
-
               {isLocked && isPremiumLocked ? (
                 <Link
                   href="/pricing"
@@ -165,34 +655,17 @@ export default function TestsList({
                   Upgrade
                 </Link>
               ) : !isLocked ? (
-                <svg
-                  className={`h-5 w-5 text-gray-400 transition-transform flex-shrink-0 ${
-                    isExpanded ? "rotate-180" : ""
-                  }`}
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M19 9l-7 7-7-7"
-                  />
-                </svg>
+                <ChevronIcon isExpanded={isExpanded} />
               ) : null}
             </button>
 
-            {/* ════════════════════════════════════════════════ */}
-            {/* Tests Cards INSIDE Level Box                    */}
-            {/* ════════════════════════════════════════════════ */}
             {isExpanded && !isLocked && (
               <div className="border-t border-gray-100 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-800/20 p-4 sm:p-5">
                 {filteredTests.length === 0 ? (
-                  <div className="text-center py-8 text-sm text-gray-500">
+                  <div className="text-center py-6 text-sm text-gray-500">
                     {filter === "all"
-                      ? "No tests in this level yet"
-                      : `No ${filter} tests in this level`}
+                      ? "No tests in this level"
+                      : `No ${filter} tests`}
                   </div>
                 ) : (
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -215,43 +688,31 @@ export default function TestsList({
         );
       })}
 
-      {/* Tests without level */}
-      {testsWithoutLevel.length > 0 && (
+      {noLevelTests.length > 0 && (
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-          {/* Header */}
           <div className="p-5 flex items-center gap-4">
-            <div className="text-3xl flex-shrink-0 h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center">
+            <div className="h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center text-3xl">
               📝
             </div>
-            <div className="flex-1 min-w-0">
-              <h3 className="font-heading text-lg font-bold">Practice Tests</h3>
-              <div className="text-xs text-gray-500 mt-1">
-                {testsWithoutLevel.length} test
-                {testsWithoutLevel.length > 1 ? "s" : ""} • Not part of any
-                level
-              </div>
+            <div>
+              <h3 className="font-heading text-lg font-bold">Practice Mocks</h3>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {noLevelTests.length} tests
+              </p>
             </div>
           </div>
-
-          {/* Cards */}
           <div className="border-t border-gray-100 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-800/20 p-4 sm:p-5">
-            {filterTests(testsWithoutLevel).length === 0 ? (
-              <div className="text-center py-8 text-sm text-gray-500">
-                No {filter} tests found
-              </div>
-            ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filterTests(testsWithoutLevel).map((test) => (
-                  <TestCard
-                    key={test.id}
-                    test={test}
-                    isAttempted={attemptedIds.has(test.id)}
-                    userAttempt={userAttempts.find((a) => a.testId === test.id)}
-                    user={user}
-                  />
-                ))}
-              </div>
-            )}
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filterTests(noLevelTests).map((test) => (
+                <TestCard
+                  key={test.id}
+                  test={test}
+                  isAttempted={attemptedIds.has(test.id)}
+                  userAttempt={userAttempts.find((a) => a.testId === test.id)}
+                  user={user}
+                />
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -260,29 +721,171 @@ export default function TestsList({
 }
 
 // ═════════════════════════════════════════════════════════════
-// Test Card
+// SELECTION CARD (Subject / Chapter / Topic selector)
+// ═════════════════════════════════════════════════════════════
+function SelectionCard({
+  icon,
+  title,
+  subtitle,
+  done,
+  progress,
+  color,
+  onClick,
+  small = false,
+}) {
+  const colors = {
+    primary: {
+      iconBg: "bg-primary/10 text-primary",
+      progressBg: "bg-primary",
+      doneTxt: "text-primary",
+      hoverBorder: "hover:border-primary",
+      hoverShadow: "hover:shadow-primary/5",
+      arrow: "text-primary",
+    },
+    indigo: {
+      iconBg: "bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600",
+      progressBg: "bg-indigo-500",
+      doneTxt: "text-indigo-600",
+      hoverBorder: "hover:border-indigo-400",
+      hoverShadow: "hover:shadow-indigo-500/5",
+      arrow: "text-indigo-600",
+    },
+    teal: {
+      iconBg: "bg-teal-50 dark:bg-teal-950/30 text-teal-600",
+      progressBg: "bg-teal-500",
+      doneTxt: "text-teal-600",
+      hoverBorder: "hover:border-teal-400",
+      hoverShadow: "hover:shadow-teal-500/5",
+      arrow: "text-teal-600",
+    },
+  };
+
+  const c = colors[color] || colors.primary;
+
+  return (
+    <button
+      onClick={onClick}
+      className={`bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl ${
+        small ? "p-4" : "p-5"
+      } text-left ${c.hoverBorder} hover:shadow-lg ${c.hoverShadow} transition-all cursor-pointer group`}
+    >
+      <div className="flex items-center gap-3 mb-3">
+        <div
+          className={`${small ? "h-10 w-10 text-lg" : "h-12 w-12 text-2xl"} rounded-xl ${c.iconBg} flex items-center justify-center`}
+        >
+          {icon}
+        </div>
+        <div className="flex-1 min-w-0">
+          <h3
+            className={`font-bold ${small ? "text-sm" : ""} group-hover:text-primary transition-colors`}
+          >
+            {title}
+          </h3>
+          <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between text-xs mb-2">
+        <span className="text-gray-500">{done} done</span>
+        <span className={`font-semibold ${c.doneTxt}`}>{progress}%</span>
+      </div>
+
+      <div className="h-1.5 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
+        <div
+          className={`h-full ${c.progressBg} rounded-full transition-all`}
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+
+      <div
+        className={`mt-3 text-right text-xs font-semibold ${c.arrow} opacity-0 group-hover:opacity-100 transition-opacity`}
+      >
+        View Tests →
+      </div>
+    </button>
+  );
+}
+
+// ═════════════════════════════════════════════════════════════
+// SELECTED VIEW (Back + Title + Content)
+// ═════════════════════════════════════════════════════════════
+function SelectedView({
+  backLabel,
+  onBack,
+  title,
+  icon,
+  breadcrumbs = [],
+  children,
+}) {
+  return (
+    <div>
+      {/* Back + Breadcrumbs */}
+      <div className="flex items-center gap-3 mb-4 flex-wrap">
+        <button
+          onClick={onBack}
+          className="h-8 w-8 rounded-lg bg-gray-100 dark:bg-slate-800 hover:bg-primary hover:text-white flex items-center justify-center transition-colors cursor-pointer text-sm"
+        >
+          ←
+        </button>
+        <button
+          onClick={onBack}
+          className="text-sm text-primary font-semibold hover:underline cursor-pointer"
+        >
+          {backLabel}
+        </button>
+        {breadcrumbs.length > 0 && (
+          <>
+            {breadcrumbs.map((bc, i) => (
+              <span key={i} className="flex items-center gap-2 text-sm">
+                <span className="text-gray-300 dark:text-gray-600">/</span>
+                <span className="text-gray-500">{bc}</span>
+              </span>
+            ))}
+          </>
+        )}
+        <span className="text-gray-300 dark:text-gray-600">/</span>
+        <span className="font-semibold text-sm text-gray-700 dark:text-gray-300">
+          {icon} {title}
+        </span>
+      </div>
+
+      {/* Title */}
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 mb-4 flex items-center gap-4">
+        <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-3xl">
+          {icon}
+        </div>
+        <div>
+          <h2 className="font-heading text-xl font-bold">{title}</h2>
+          <p className="text-xs text-gray-500 mt-0.5">Tests available below</p>
+        </div>
+      </div>
+
+      {children}
+    </div>
+  );
+}
+
+// ═════════════════════════════════════════════════════════════
+// TEST CARD
 // ═════════════════════════════════════════════════════════════
 function TestCard({ test, isAttempted, userAttempt, user }) {
   const testType = TEST_TYPES.find((t) => t.value === test.testType);
   const isPremiumLocked = test.accessType === "PREMIUM" && !user.isPremium;
-
   const scorePercent = userAttempt
     ? Math.round((userAttempt.score / test.totalMarks) * 100)
     : null;
-
-  const scoreColor =
-    scorePercent >= 80
-      ? "text-green-600 dark:text-green-400"
-      : scorePercent >= 60
-        ? "text-yellow-600 dark:text-yellow-400"
-        : "text-red-600 dark:text-red-400";
-
   const scoreBg =
     scorePercent >= 80
       ? "bg-green-500"
       : scorePercent >= 60
         ? "bg-yellow-500"
         : "bg-red-500";
+  const scoreColor =
+    scorePercent >= 80
+      ? "text-green-600 dark:text-green-400"
+      : scorePercent >= 60
+        ? "text-yellow-600 dark:text-yellow-400"
+        : "text-red-600 dark:text-red-400";
 
   return (
     <div
@@ -294,19 +897,10 @@ function TestCard({ test, isAttempted, userAttempt, user }) {
             : "border-gray-200 dark:border-slate-700 hover:border-primary/50"
       }`}
     >
-      {/* Color Bar */}
       <div
-        className={`h-1 ${
-          isAttempted
-            ? scoreBg
-            : isPremiumLocked
-              ? "bg-purple-500"
-              : "bg-primary"
-        }`}
+        className={`h-1 ${isAttempted ? scoreBg : isPremiumLocked ? "bg-purple-500" : "bg-primary"}`}
       />
-
       <div className="p-4">
-        {/* Header */}
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap mb-1">
@@ -330,19 +924,16 @@ function TestCard({ test, isAttempted, userAttempt, user }) {
           </div>
         </div>
 
-        {/* Type */}
         <div className="text-[11px] text-gray-500 mb-3">
           {testType?.label || test.testType}
         </div>
 
-        {/* Stats */}
         <div className="grid grid-cols-3 gap-1.5 mb-3">
           <StatPill label="Qs" value={test._count.testQuestions} />
           <StatPill label="Min" value={test.duration} />
           <StatPill label="Marks" value={test.totalMarks} />
         </div>
 
-        {/* Score */}
         {userAttempt && (
           <div className="mb-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl p-2.5">
             <div className="flex items-center justify-between mb-1.5">
@@ -362,27 +953,12 @@ function TestCard({ test, isAttempted, userAttempt, user }) {
           </div>
         )}
 
-        {/* Attempts */}
         {test._count.testAttempts > 0 && (
           <div className="flex items-center gap-1 text-[11px] text-gray-400 mb-3">
-            <svg
-              className="h-3 w-3"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"
-              />
-            </svg>
-            {test._count.testAttempts} attempted
+            👥 {test._count.testAttempts} attempted
           </div>
         )}
 
-        {/* Action */}
         {isPremiumLocked ? (
           <Link
             href="/pricing"
@@ -407,7 +983,6 @@ function TestCard({ test, isAttempted, userAttempt, user }) {
   );
 }
 
-// ─── Stat Pill ─────────────────────────────────────────
 function StatPill({ label, value }) {
   return (
     <div className="bg-gray-50 dark:bg-slate-800/50 rounded-lg py-1.5 px-2 text-center">
@@ -418,5 +993,29 @@ function StatPill({ label, value }) {
         {label}
       </div>
     </div>
+  );
+}
+
+function EmptyState({ icon, title, text }) {
+  return (
+    <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-12 text-center">
+      <div className="text-4xl mb-3">{icon}</div>
+      <h3 className="font-bold text-lg mb-2">{title}</h3>
+      <p className="text-sm text-gray-500">{text}</p>
+    </div>
+  );
+}
+
+function ChevronIcon({ isExpanded }) {
+  return (
+    <svg
+      className={`h-5 w-5 text-gray-400 transition-transform flex-shrink-0 ${isExpanded ? "rotate-180" : ""}`}
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={2}
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+    </svg>
   );
 }

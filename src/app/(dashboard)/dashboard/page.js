@@ -1,184 +1,489 @@
 import Link from "next/link";
+import { db } from "@/lib/db";
 import { getCurrentUserWithExam } from "@/lib/session";
+import { formatDate } from "@/lib/utils";
 
 export default async function DashboardPage() {
   const user = await getCurrentUserWithExam();
-  const exam = user.targetExam;
 
-  const stats = [
-    {
-      label: "Tests Taken",
-      value: "0",
-      change: "Start your first test",
-      icon: "📝",
-    },
-    { label: "Average Score", value: "—", change: "No tests yet", icon: "🎯" },
-    { label: "Best Rank", value: "—", change: "Compete now", icon: "🏆" },
-    {
-      label: "Study Streak",
-      value: "0 days",
-      change: "Start today",
-      icon: "🔥",
-    },
-  ];
+  if (!user.targetExamId) {
+    return (
+      <div className="max-w-5xl mx-auto">
+        <div className="bg-white dark:bg-slate-900 border-2 border-dashed border-gray-200 dark:border-slate-800 rounded-2xl p-12 text-center">
+          <div className="text-5xl mb-4">🎯</div>
+          <h1 className="font-heading text-2xl font-extrabold mb-2">
+            Welcome to iMockTest!
+          </h1>
+          <p className="text-gray-500 mb-6">
+            Pick your target exam to get started with personalized mock tests.
+          </p>
+          <Link
+            href="/dashboard/change-exam"
+            className="inline-block bg-primary hover:bg-primary-hover text-white font-semibold px-6 py-3 rounded-xl"
+          >
+            Pick Your Exam →
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Fetch all data in parallel
+  const [attempts, recentAttempts, levels, totalTests] = await Promise.all([
+    // All submitted attempts
+    db.testAttempt.findMany({
+      where: { userId: user.id, status: "SUBMITTED" },
+      include: {
+        test: {
+          select: {
+            totalMarks: true,
+            examId: true,
+          },
+        },
+      },
+    }),
+
+    // Recent 5 attempts
+    db.testAttempt.findMany({
+      where: { userId: user.id, status: "SUBMITTED" },
+      orderBy: { submittedAt: "desc" },
+      take: 5,
+      include: {
+        test: {
+          select: {
+            id: true,
+            title: true,
+            totalMarks: true,
+            testType: true,
+          },
+        },
+      },
+    }),
+
+    // Levels for target exam
+    db.level.findMany({
+      where: { examId: user.targetExamId, isActive: true },
+      orderBy: { number: "asc" },
+      include: {
+        tests: {
+          where: { status: "PUBLISHED" },
+          select: { id: true },
+        },
+      },
+    }),
+
+    // Total published tests for exam
+    db.test.count({
+      where: {
+        examId: user.targetExamId,
+        status: "PUBLISHED",
+      },
+    }),
+  ]);
+
+  // Calculate stats
+  const totalAttempts = attempts.length;
+  const avgScore =
+    totalAttempts > 0
+      ? Math.round(
+          attempts.reduce((sum, a) => {
+            const pct = (a.score / a.test.totalMarks) * 100;
+            return sum + pct;
+          }, 0) / totalAttempts,
+        )
+      : 0;
+
+  const bestScore =
+    totalAttempts > 0
+      ? Math.round(
+          Math.max(...attempts.map((a) => (a.score / a.test.totalMarks) * 100)),
+        )
+      : 0;
+
+  const attemptedTestIds = new Set(attempts.map((a) => a.testId));
+  const uniqueTestsAttempted = attemptedTestIds.size;
+  const testsRemaining = totalTests - uniqueTestsAttempted;
+
+  // Streak calculation (days with at least one attempt)
+  const attemptDates = new Set(
+    attempts.map((a) => new Date(a.submittedAt).toLocaleDateString("en-IN")),
+  );
+  const streak = calculateStreak(attempts.map((a) => new Date(a.submittedAt)));
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* No Exam Alert Banner */}
-      {!exam && (
-        <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/20 dark:to-orange-950/20 border border-amber-200 dark:border-amber-900/50 rounded-2xl p-4 sm:p-5 flex items-center gap-4">
-          <div className="h-10 w-10 rounded-full bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center flex-shrink-0">
-            <svg
-              className="h-5 w-5 text-amber-600 dark:text-amber-400"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="font-bold text-amber-900 dark:text-amber-200">
-              You haven&apos;t picked your target exam yet
-            </div>
-            <div className="text-sm text-amber-800 dark:text-amber-300/80 mt-0.5">
-              Select an exam to see personalized mock tests, analytics, and
-              rankings.
-            </div>
-          </div>
-          <Link
-            href="/dashboard/change-exam"
-            className="hidden sm:inline-block bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors flex-shrink-0"
-          >
-            Pick Exam
-          </Link>
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Welcome Header */}
+      <div className="bg-gradient-to-br from-primary to-blue-700 rounded-2xl p-6 sm:p-8 text-white relative overflow-hidden">
+        <div className="absolute top-0 right-0 text-[120px] opacity-10 leading-none">
+          🎓
         </div>
-      )}
+        <div className="relative z-10">
+          <p className="text-blue-100 text-sm font-semibold mb-1">
+            Welcome back 👋
+          </p>
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold">
+            {user.name}
+          </h1>
+          <p className="text-blue-100 mt-2 text-sm">
+            Preparing for{" "}
+            <span className="font-bold text-white">
+              {user.targetExam.icon} {user.targetExam.name}
+            </span>
+          </p>
 
-      {/* Hero */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-primary to-blue-700 rounded-2xl p-6 sm:p-8 text-white">
-        <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-white/10" />
-        <div className="absolute -bottom-16 -left-16 w-48 h-48 rounded-full bg-white/10" />
+          {/* Mini Stats */}
+          <div className="mt-5 flex flex-wrap gap-4">
+            <MiniStat label="Tests Attempted" value={uniqueTestsAttempted} />
+            <MiniStat label="Avg Score" value={`${avgScore}%`} />
+            <MiniStat label="Best Score" value={`${bestScore}%`} />
+            <MiniStat label="Day Streak" value={`🔥 ${streak}`} />
+          </div>
+        </div>
+      </div>
 
-        <div className="relative">
-          {exam ? (
-            <>
-              <div className="text-sm font-medium text-blue-100 mb-2">
-                {exam.icon} Preparing for {exam.name}
-              </div>
-              <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mb-2">
-                Ready to top {exam.name}?
-              </h1>
-              <p className="text-blue-100 max-w-xl mb-6">
-                Take your first {exam.name} mock test and let our AI analyze
-                your strengths and weaknesses.
-              </p>
-              <div className="flex flex-wrap gap-3">
+      {/* Stats Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          icon="📝"
+          label="Total Tests"
+          value={totalTests}
+          sub="available for you"
+          color="blue"
+        />
+        <StatCard
+          icon="✅"
+          label="Completed"
+          value={uniqueTestsAttempted}
+          sub={`${Math.round((uniqueTestsAttempted / totalTests) * 100) || 0}% done`}
+          color="green"
+        />
+        <StatCard
+          icon="⏳"
+          label="Remaining"
+          value={testsRemaining}
+          sub="tests to go"
+          color="orange"
+        />
+        <StatCard
+          icon="🎯"
+          label="Avg Score"
+          value={`${avgScore}%`}
+          sub="across all tests"
+          color="purple"
+        />
+      </div>
+
+      {/* Main Grid */}
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Recent Activity - 2 cols */}
+        <div className="lg:col-span-2 space-y-4">
+          {/* Recent Attempts */}
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+            <div className="p-5 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
+              <h2 className="font-heading font-bold text-lg">
+                Recent Attempts
+              </h2>
+              <Link
+                href="/dashboard/attempts"
+                className="text-xs text-primary font-semibold hover:underline"
+              >
+                View All →
+              </Link>
+            </div>
+
+            {recentAttempts.length === 0 ? (
+              <div className="p-8 text-center">
+                <div className="text-3xl mb-2">📭</div>
+                <p className="text-sm text-gray-500">
+                  No attempts yet. Start your first test!
+                </p>
                 <Link
                   href="/dashboard/tests"
-                  className="bg-white text-primary font-semibold px-5 py-2.5 rounded-xl hover:bg-blue-50 transition-colors"
+                  className="mt-3 inline-block text-sm text-primary font-semibold hover:underline"
                 >
-                  Start {exam.name} Test
-                </Link>
-                <Link
-                  href="/dashboard/change-exam"
-                  className="bg-white/10 border border-white/30 font-semibold px-5 py-2.5 rounded-xl hover:bg-white/20 transition-colors"
-                >
-                  Change Exam
+                  Browse Tests →
                 </Link>
               </div>
-            </>
-          ) : (
-            <>
-              <div className="text-sm font-medium text-blue-100 mb-2">
-                👋 Welcome to iMockTest
-              </div>
-              <h1 className="font-heading text-2xl sm:text-3xl font-extrabold mb-2">
-                Fail here. Top there. Celebrate everywhere.
-              </h1>
-              <p className="text-blue-100 max-w-xl mb-6">
-                Pick your target exam to unlock personalized mock tests, deep
-                analytics, and compete on the leaderboard.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <Link
-                  href="/dashboard/change-exam"
-                  className="bg-white text-primary font-semibold px-5 py-2.5 rounded-xl hover:bg-blue-50 transition-colors"
-                >
-                  Pick Your Exam →
-                </Link>
-                <Link
-                  href="/exams"
-                  className="bg-white/10 border border-white/30 font-semibold px-5 py-2.5 rounded-xl hover:bg-white/20 transition-colors"
-                >
-                  Browse All Exams
-                </Link>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+            ) : (
+              <div className="divide-y divide-gray-100 dark:divide-slate-800">
+                {recentAttempts.map((attempt) => {
+                  const pct = Math.round(
+                    (attempt.score / attempt.test.totalMarks) * 100,
+                  );
+                  const color =
+                    pct >= 80
+                      ? "text-green-600"
+                      : pct >= 60
+                        ? "text-yellow-600"
+                        : "text-red-600";
+                  const bg =
+                    pct >= 80
+                      ? "bg-green-500"
+                      : pct >= 60
+                        ? "bg-yellow-500"
+                        : "bg-red-500";
 
-      {/* Stats */}
-      <div>
-        <h2 className="text-lg font-bold mb-4">Your Stats</h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((stat) => (
-            <div
-              key={stat.label}
-              className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5"
-            >
-              <div className="text-2xl mb-3">{stat.icon}</div>
-              <div className="text-2xl font-extrabold">{stat.value}</div>
-              <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                {stat.label}
+                  return (
+                    <Link
+                      key={attempt.id}
+                      href={`/dashboard/tests/${attempt.test.id}/result/${attempt.id}`}
+                      className="flex items-center gap-4 p-4 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors"
+                    >
+                      {/* Score Circle */}
+                      <div
+                        className={`h-12 w-12 rounded-full flex items-center justify-center font-extrabold text-sm text-white flex-shrink-0 ${bg}`}
+                      >
+                        {pct}%
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-sm truncate">
+                          {attempt.test.title}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          {formatDate(attempt.submittedAt)} • {attempt.score}/
+                          {attempt.test.totalMarks} marks
+                        </p>
+                      </div>
+
+                      <div className={`text-sm font-bold ${color}`}>
+                        {pct >= 80 ? "Excellent" : pct >= 60 ? "Pass" : "Fail"}
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
-              <div className="text-xs text-gray-400 mt-2">{stat.change}</div>
+            )}
+          </div>
+
+          {/* Quick Actions */}
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5">
+            <h2 className="font-heading font-bold text-lg mb-4">
+              Quick Actions
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <QuickAction
+                href="/dashboard/tests"
+                icon="📝"
+                label="Take Test"
+                color="bg-primary/10 text-primary hover:bg-primary hover:text-white"
+              />
+              <QuickAction
+                href="/dashboard/analytics"
+                icon="📊"
+                label="Analytics"
+                color="bg-purple-50 dark:bg-purple-950/20 text-purple-600 hover:bg-purple-600 hover:text-white"
+              />
+              <QuickAction
+                href="/dashboard/leaderboard"
+                icon="🏆"
+                label="Leaderboard"
+                color="bg-yellow-50 dark:bg-yellow-950/20 text-yellow-600 hover:bg-yellow-600 hover:text-white"
+              />
+              <QuickAction
+                href="/dashboard/attempts"
+                icon="📋"
+                label="History"
+                color="bg-green-50 dark:bg-green-950/20 text-green-600 hover:bg-green-600 hover:text-white"
+              />
             </div>
-          ))}
+          </div>
+        </div>
+
+        {/* Right Column */}
+        <div className="space-y-4">
+          {/* Level Progress */}
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+            <div className="p-5 border-b border-gray-100 dark:border-slate-800">
+              <h2 className="font-heading font-bold text-lg">Level Progress</h2>
+            </div>
+            <div className="p-5 space-y-4">
+              {levels.length === 0 ? (
+                <p className="text-sm text-gray-500 text-center py-4">
+                  No levels configured yet
+                </p>
+              ) : (
+                levels.map((level) => {
+                  const levelAttempts = attempts.filter(
+                    (a) => a.test.examId === user.targetExamId,
+                  ).length;
+                  const progress =
+                    level.tests.length > 0
+                      ? Math.min(
+                          100,
+                          Math.round(
+                            (attemptedTestIds.size / level.tests.length) * 100,
+                          ),
+                        )
+                      : 0;
+
+                  return (
+                    <div key={level.id}>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <div className="flex items-center gap-2">
+                          <span>{level.badge || "🏆"}</span>
+                          <span className="text-sm font-semibold">
+                            {level.name}
+                          </span>
+                        </div>
+                        <span className="text-xs font-bold text-primary">
+                          {level.tests.length} tests
+                        </span>
+                      </div>
+                      <div className="h-2 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-primary to-blue-400 rounded-full transition-all"
+                          style={{ width: `${progress}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Performance Summary */}
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5">
+            <h2 className="font-heading font-bold text-lg mb-4">Performance</h2>
+            <div className="space-y-3">
+              <PerfRow
+                label="Best Score"
+                value={`${bestScore}%`}
+                icon="🏆"
+                color="text-green-600"
+              />
+              <PerfRow
+                label="Avg Score"
+                value={`${avgScore}%`}
+                icon="📊"
+                color="text-blue-600"
+              />
+              <PerfRow
+                label="Tests Done"
+                value={uniqueTestsAttempted}
+                icon="✅"
+                color="text-purple-600"
+              />
+              <PerfRow
+                label="Day Streak"
+                value={`${streak} days`}
+                icon="🔥"
+                color="text-orange-600"
+              />
+            </div>
+          </div>
+
+          {/* Change Exam */}
+          <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl p-5 text-white">
+            <div className="text-2xl mb-2">{user.targetExam.icon}</div>
+            <h3 className="font-bold text-sm mb-1">{user.targetExam.name}</h3>
+            <p className="text-xs text-slate-400 mb-3">
+              Your current target exam
+            </p>
+            <Link
+              href="/dashboard/change-exam"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Change Exam →
+            </Link>
+          </div>
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* Empty state / Get Started */}
-      {!exam ? (
-        <div className="bg-white dark:bg-slate-900 border-2 border-dashed border-gray-200 dark:border-slate-800 rounded-2xl p-8 sm:p-12 text-center">
-          <div className="text-5xl mb-4">🎯</div>
-          <h3 className="font-heading text-xl font-bold mb-2">
-            Start with your target exam
-          </h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 max-w-md mx-auto">
-            Choose from 37+ exam categories including JEE, NEET, CAT, UPSC, GATE
-            and more. Your dashboard will show tests, analytics, and rankings
-            for your exam.
-          </p>
-          <Link
-            href="/dashboard/change-exam"
-            className="inline-block bg-primary hover:bg-primary-hover text-white font-semibold px-6 py-3 rounded-xl transition-colors"
-          >
-            Pick Your Exam
-          </Link>
-        </div>
-      ) : (
-        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8 text-center">
-          <div className="text-4xl mb-3">🎓</div>
-          <h3 className="font-bold text-lg mb-2">No test attempts yet</h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 max-w-md mx-auto">
-            Take your first {exam.name} mock test to see your performance
-            analytics.
-          </p>
-          <Link
-            href="/dashboard/tests"
-            className="inline-block bg-primary hover:bg-primary-hover text-white font-semibold px-6 py-2.5 rounded-xl transition-colors"
-          >
-            Take Your First Test
-          </Link>
-        </div>
-      )}
+// ─── Helper: Streak calculation ───────────────────────────────
+function calculateStreak(dates) {
+  if (!dates || dates.length === 0) return 0;
+
+  const sorted = [...dates].sort((a, b) => b - a);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  let streak = 0;
+  let current = today;
+
+  const uniqueDays = [
+    ...new Set(
+      sorted.map((d) => {
+        const day = new Date(d);
+        day.setHours(0, 0, 0, 0);
+        return day.getTime();
+      }),
+    ),
+  ].sort((a, b) => b - a);
+
+  for (const dayTime of uniqueDays) {
+    const day = new Date(dayTime);
+    if (day.getTime() === current.getTime()) {
+      streak++;
+      current.setDate(current.getDate() - 1);
+    } else if (day.getTime() < current.getTime()) {
+      break;
+    }
+  }
+
+  return streak;
+}
+
+// ─── Components ────────────────────────────────────────────────
+function MiniStat({ label, value }) {
+  return (
+    <div className="bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2.5 text-center">
+      <div className="text-lg font-extrabold">{value}</div>
+      <div className="text-[10px] text-blue-100 uppercase tracking-wide">
+        {label}
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ icon, label, value, sub, color }) {
+  const colors = {
+    blue: "bg-blue-50 dark:bg-blue-950/20 text-blue-600",
+    green: "bg-green-50 dark:bg-green-950/20 text-green-600",
+    orange: "bg-orange-50 dark:bg-orange-950/20 text-orange-600",
+    purple: "bg-purple-50 dark:bg-purple-950/20 text-purple-600",
+  };
+
+  return (
+    <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5">
+      <div
+        className={`h-10 w-10 rounded-xl flex items-center justify-center text-xl mb-3 ${colors[color]}`}
+      >
+        {icon}
+      </div>
+      <div className="text-2xl font-extrabold">{value}</div>
+      <div className="text-sm font-semibold text-gray-700 dark:text-gray-300 mt-0.5">
+        {label}
+      </div>
+      <div className="text-xs text-gray-500 mt-0.5">{sub}</div>
+    </div>
+  );
+}
+
+function QuickAction({ href, icon, label, color }) {
+  return (
+    <Link
+      href={href}
+      className={`flex flex-col items-center gap-2 p-4 rounded-xl border border-transparent transition-all font-semibold text-sm ${color}`}
+    >
+      <span className="text-2xl">{icon}</span>
+      <span>{label}</span>
+    </Link>
+  );
+}
+
+function PerfRow({ label, value, icon, color }) {
+  return (
+    <div className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-slate-800 last:border-0">
+      <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+        <span>{icon}</span>
+        <span>{label}</span>
+      </div>
+      <span className={`text-sm font-bold ${color}`}>{value}</span>
     </div>
   );
 }

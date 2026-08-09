@@ -1,6 +1,7 @@
 import { getCurrentUserWithExam } from "@/lib/session";
 import { db } from "@/lib/db";
 import TestsList from "@/components/tests/TestsList";
+import TestsPageClient from "@/components/tests/TestsPageClient";
 import Link from "next/link";
 
 export default async function StudentTestsPage() {
@@ -29,7 +30,7 @@ export default async function StudentTestsPage() {
     );
   }
 
-  const [levels, testsWithoutLevel, userAttempts] = await Promise.all([
+  const [levels, allTests, userAttempts, subjects] = await Promise.all([
     db.level.findMany({
       where: { examId: user.targetExamId, isActive: true },
       orderBy: { number: "asc" },
@@ -44,26 +45,53 @@ export default async function StudentTestsPage() {
       },
     }),
     db.test.findMany({
-      where: {
-        examId: user.targetExamId,
-        status: "PUBLISHED",
-        levelId: null,
-      },
+      where: { examId: user.targetExamId, status: "PUBLISHED" },
       orderBy: { createdAt: "desc" },
       include: {
         _count: { select: { testQuestions: true, testAttempts: true } },
+        testQuestions: {
+          take: 1,
+          include: {
+            question: {
+              select: {
+                topic: {
+                  select: {
+                    id: true,
+                    name: true,
+                    chapter: {
+                      select: {
+                        id: true,
+                        name: true,
+                        subject: {
+                          select: { id: true, name: true },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     }),
     db.testAttempt.findMany({
-      where: {
-        userId: user.id,
-        status: "SUBMITTED",
-      },
+      where: { userId: user.id, status: "SUBMITTED" },
       select: {
         testId: true,
         score: true,
-        test: {
-          select: { totalMarks: true, levelId: true },
+        test: { select: { totalMarks: true, levelId: true } },
+      },
+    }),
+    db.subject.findMany({
+      where: { examId: user.targetExamId },
+      orderBy: { name: "asc" },
+      include: {
+        chapters: {
+          orderBy: { name: "asc" },
+          include: {
+            topics: { orderBy: { name: "asc" } },
+          },
         },
       },
     }),
@@ -71,60 +99,23 @@ export default async function StudentTestsPage() {
 
   const unlockedLevels = calculateUnlockedLevels(levels, userAttempts);
 
-  // Stats
-  const allTests = [...levels.flatMap((l) => l.tests), ...testsWithoutLevel];
-  const attemptedTestIds = new Set(userAttempts.map((a) => a.testId));
+  const attemptedIds = new Set(userAttempts.map((a) => a.testId));
   const totalTests = allTests.length;
-  const attemptedCount = allTests.filter((t) =>
-    attemptedTestIds.has(t.id),
-  ).length;
+  const attemptedCount = allTests.filter((t) => attemptedIds.has(t.id)).length;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold">
-            Mock Tests
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Preparing for{" "}
-            <span className="font-semibold">
-              {user.targetExam.icon} {user.targetExam.name}
-            </span>
-          </p>
-        </div>
+      <TestsPageClient
+        levels={levels}
+        allTests={allTests}
+        subjects={subjects}
+        userAttempts={userAttempts}
+        unlockedLevels={unlockedLevels}
+        user={user}
+        totalTests={totalTests}
+        attemptedCount={attemptedCount}
+      />
 
-        {/* Quick Stats */}
-        <div className="flex items-center gap-3">
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-center">
-            <div className="text-lg font-extrabold text-primary">
-              {totalTests}
-            </div>
-            <div className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">
-              Total Tests
-            </div>
-          </div>
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-center">
-            <div className="text-lg font-extrabold text-green-600">
-              {attemptedCount}
-            </div>
-            <div className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">
-              Attempted
-            </div>
-          </div>
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-center">
-            <div className="text-lg font-extrabold text-orange-500">
-              {totalTests - attemptedCount}
-            </div>
-            <div className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">
-              Remaining
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Progress Bar */}
       {totalTests > 0 && (
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-4">
           <div className="flex items-center justify-between text-sm mb-2">
@@ -136,21 +127,22 @@ export default async function StudentTestsPage() {
           <div className="h-2.5 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-primary to-blue-400 rounded-full transition-all duration-500"
-              style={{
-                width: `${(attemptedCount / totalTests) * 100}%`,
-              }}
+              style={{ width: `${(attemptedCount / totalTests) * 100}%` }}
             />
           </div>
         </div>
       )}
+    </div>
+  );
+}
 
-      <TestsList
-        levels={levels}
-        testsWithoutLevel={testsWithoutLevel}
-        userAttempts={userAttempts}
-        unlockedLevels={unlockedLevels}
-        user={user}
-      />
+function QuickStat({ label, value, color }) {
+  return (
+    <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-center">
+      <div className={`text-lg font-extrabold ${color}`}>{value}</div>
+      <div className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">
+        {label}
+      </div>
     </div>
   );
 }
@@ -158,27 +150,23 @@ export default async function StudentTestsPage() {
 function calculateUnlockedLevels(levels, attempts) {
   const unlocked = new Set();
   if (levels.length === 0) return unlocked;
-
   unlocked.add(levels[0].id);
 
   for (let i = 0; i < levels.length - 1; i++) {
     const currentLevel = levels[i];
     const nextLevel = levels[i + 1];
-
     const currentLevelAttempts = attempts.filter(
       (a) => a.test.levelId === currentLevel.id,
     );
-
     if (currentLevelAttempts.length === 0) break;
 
     const avgScorePercent =
       currentLevelAttempts.reduce((sum, a) => {
-        const percent = (a.score / a.test.totalMarks) * 100;
-        return sum + percent;
+        return sum + (a.score / a.test.totalMarks) * 100;
       }, 0) / currentLevelAttempts.length;
 
     const completedRatio =
-      currentLevelAttempts.length / currentLevel.tests?.length || 1;
+      currentLevelAttempts.length / (currentLevel.tests?.length || 1);
 
     if (
       completedRatio >= 0.5 &&
@@ -189,6 +177,5 @@ function calculateUnlockedLevels(levels, attempts) {
       break;
     }
   }
-
   return unlocked;
 }
