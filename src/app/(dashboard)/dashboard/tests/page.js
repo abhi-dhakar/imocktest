@@ -1,4 +1,3 @@
-//src/app/(dashboard)/dashboard/tests/page.js
 import { getCurrentUserWithExam } from "@/lib/session";
 import { db } from "@/lib/db";
 import TestsList from "@/components/tests/TestsList";
@@ -7,7 +6,6 @@ import Link from "next/link";
 export default async function StudentTestsPage() {
   const user = await getCurrentUserWithExam();
 
-  // If no target exam selected, show CTA
   if (!user.targetExamId) {
     return (
       <div className="max-w-5xl mx-auto">
@@ -31,7 +29,6 @@ export default async function StudentTestsPage() {
     );
   }
 
-  // Fetch levels + tests for user's target exam
   const [levels, testsWithoutLevel, userAttempts] = await Promise.all([
     db.level.findMany({
       where: { examId: user.targetExamId, isActive: true },
@@ -72,23 +69,80 @@ export default async function StudentTestsPage() {
     }),
   ]);
 
-  // Calculate which levels user has unlocked
   const unlockedLevels = calculateUnlockedLevels(levels, userAttempts);
+
+  // Stats
+  const allTests = [...levels.flatMap((l) => l.tests), ...testsWithoutLevel];
+  const attemptedTestIds = new Set(userAttempts.map((a) => a.testId));
+  const totalTests = allTests.length;
+  const attemptedCount = allTests.filter((t) =>
+    attemptedTestIds.has(t.id),
+  ).length;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold">
-          Mock Tests
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-          Preparing for{" "}
-          <span className="font-semibold">
-            {user.targetExam.icon} {user.targetExam.name}
-          </span>
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold">
+            Mock Tests
+          </h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            Preparing for{" "}
+            <span className="font-semibold">
+              {user.targetExam.icon} {user.targetExam.name}
+            </span>
+          </p>
+        </div>
+
+        {/* Quick Stats */}
+        <div className="flex items-center gap-3">
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-center">
+            <div className="text-lg font-extrabold text-primary">
+              {totalTests}
+            </div>
+            <div className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">
+              Total Tests
+            </div>
+          </div>
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-center">
+            <div className="text-lg font-extrabold text-green-600">
+              {attemptedCount}
+            </div>
+            <div className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">
+              Attempted
+            </div>
+          </div>
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-center">
+            <div className="text-lg font-extrabold text-orange-500">
+              {totalTests - attemptedCount}
+            </div>
+            <div className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">
+              Remaining
+            </div>
+          </div>
+        </div>
       </div>
+
+      {/* Progress Bar */}
+      {totalTests > 0 && (
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-4">
+          <div className="flex items-center justify-between text-sm mb-2">
+            <span className="text-gray-500">Overall Progress</span>
+            <span className="font-bold text-primary">
+              {Math.round((attemptedCount / totalTests) * 100)}%
+            </span>
+          </div>
+          <div className="h-2.5 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-primary to-blue-400 rounded-full transition-all duration-500"
+              style={{
+                width: `${(attemptedCount / totalTests) * 100}%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       <TestsList
         levels={levels}
@@ -105,29 +159,24 @@ function calculateUnlockedLevels(levels, attempts) {
   const unlocked = new Set();
   if (levels.length === 0) return unlocked;
 
-  // Level 1 always unlocked
   unlocked.add(levels[0].id);
 
-  // Check subsequent levels
   for (let i = 0; i < levels.length - 1; i++) {
     const currentLevel = levels[i];
     const nextLevel = levels[i + 1];
 
-    // Get attempts for tests in current level
     const currentLevelAttempts = attempts.filter(
       (a) => a.test.levelId === currentLevel.id,
     );
 
     if (currentLevelAttempts.length === 0) break;
 
-    // Calculate average score
     const avgScorePercent =
       currentLevelAttempts.reduce((sum, a) => {
         const percent = (a.score / a.test.totalMarks) * 100;
         return sum + percent;
       }, 0) / currentLevelAttempts.length;
 
-    // Must complete at least 50% of tests AND score above min
     const completedRatio =
       currentLevelAttempts.length / currentLevel.tests?.length || 1;
 
