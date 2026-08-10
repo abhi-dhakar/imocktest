@@ -3,6 +3,7 @@
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import CloudinaryImage from "../CloudinaryImage";
 
 const categoryOrder = [
   "Engineering",
@@ -231,7 +232,13 @@ export default function ChangeExamClient({ examCategories, currentExamId }) {
                     >
                       <div className="flex items-start gap-3">
                         <div className="text-2xl flex-shrink-0">
-                          {exam.icon}
+                          <CloudinaryImage
+                            src={exam.icon}
+                            alt={exam.name}
+                            width={32}
+                            height={32}
+                            type="exam"
+                          />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="font-bold text-sm">{exam.name}</div>
@@ -295,7 +302,15 @@ export default function ChangeExamClient({ examCategories, currentExamId }) {
         <div className="fixed bottom-0 left-0 right-0 lg:left-64 bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 shadow-2xl z-40">
           <div className="max-w-6xl mx-auto p-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="text-2xl flex-shrink-0">{selectedExam.icon}</div>
+              <div className="text-2xl flex-shrink-0">
+                <CloudinaryImage
+                  src={selectedExam.icon}
+                  alt={selectedExam.name}
+                  width={32}
+                  height={32}
+                  type="exam"
+                />
+              </div>
               <div className="min-w-0">
                 <div className="text-xs text-gray-500 dark:text-gray-400">
                   {isChanging

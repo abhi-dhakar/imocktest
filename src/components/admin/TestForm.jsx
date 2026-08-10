@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import CloudinaryImage from "../CloudinaryImage";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { TEST_TYPES, ACCESS_TYPES } from "@/lib/constants";
@@ -170,22 +171,14 @@ export default function TestForm({ test, exams }) {
               <label className="block text-sm font-semibold mb-1.5">
                 Exam <span className="text-red-500">*</span>
               </label>
-              <select
-                required
-                value={formData.examId}
-                onChange={(e) => {
-                  handleChange("examId", e.target.value);
+              <ExamDropdown
+                exams={exams}
+                selectedExamId={formData.examId}
+                onSelect={(id) => {
+                  handleChange("examId", id);
                   handleChange("levelId", "");
                 }}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer"
-              >
-                <option value="">Select exam</option>
-                {exams.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.icon} {e.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>
@@ -422,6 +415,80 @@ export default function TestForm({ test, exams }) {
           </Link>
         </div>
       </form>
+    </div>
+  );
+}
+
+// Reusable small dropdown to show exam icons/images
+function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    function handleDoc(e) {
+      if (!ref.current) return;
+      if (!ref.current.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener("click", handleDoc);
+    return () => document.removeEventListener("click", handleDoc);
+  }, []);
+
+  const selected = exams.find((e) => e.id === selectedExamId);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((s) => !s)}
+        className="w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+      >
+        <div className="flex items-center gap-3 truncate">
+          <span className="flex-shrink-0">
+            {selected ? (
+              <CloudinaryImage
+                src={selected.icon}
+                alt={selected.name}
+                width={28}
+                height={28}
+                type="exam"
+                className="rounded-md"
+              />
+            ) : (
+              <span className="text-gray-400">📝</span>
+            )}
+          </span>
+          <span className="truncate">
+            {selected ? selected.name : "Select exam"}
+          </span>
+        </div>
+        <span className="text-gray-400">▾</span>
+      </button>
+
+      {open && (
+        <div className="absolute z-40 mt-2 w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-lg max-h-60 overflow-auto">
+          {exams.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              onClick={() => {
+                onSelect(e.id);
+                setOpen(false);
+              }}
+              className="w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-slate-800"
+            >
+              <CloudinaryImage
+                src={e.icon}
+                alt={e.name}
+                width={28}
+                height={28}
+                type="exam"
+                className="rounded-md flex-shrink-0"
+              />
+              <span className="truncate">{e.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

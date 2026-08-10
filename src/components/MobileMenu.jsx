@@ -1,8 +1,11 @@
 // components/MobileMenu.jsx
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import ThemeToggle from "./ThemeToggle";
+import { useSession } from "@/lib/auth-client";
 
 const examCategories = [
   {
@@ -88,11 +91,30 @@ const examCategories = [
 export default function MobileMenu() {
   const [isOpen, setIsOpen] = useState(false);
   const [isExamsOpen, setIsExamsOpen] = useState(false);
+  const pathname = usePathname();
+  const { data: session, isPending } = useSession();
 
   const closeMenu = () => {
     setIsOpen(false);
     setIsExamsOpen(false);
   };
+
+  useEffect(() => {
+    closeMenu();
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
 
   return (
     <div className="md:hidden">
@@ -146,11 +168,17 @@ export default function MobileMenu() {
 
       {/* Slide Panel */}
       <div
-        className={`fixed top-16 right-0 z-50 h-[calc(100dvh-4rem)] w-[85vw] max-w-sm bg-white dark:bg-slate-900 border-l border-gray-200 dark:border-slate-800 shadow-2xl transition-transform duration-300 ease-in-out ${
-          isOpen ? "translate-x-0" : "translate-x-full"
+        className={`fixed inset-x-0 top-16 z-50 h-[calc(100dvh-4rem)] overflow-hidden transition-opacity duration-300 ease-in-out ${
+          isOpen
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0"
         }`}
       >
-        <div className="flex flex-col h-full overflow-y-auto">
+        <div
+          className={`absolute inset-y-0 left-0 flex h-full w-full flex-col border-l border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl transition-transform duration-300 ease-in-out ${
+            isOpen ? "translate-x-0" : "translate-x-full"
+          }`}
+        >
           {/* Nav Links */}
           <nav className="flex-1 p-4">
             {/* Exams Accordion */}
@@ -244,25 +272,58 @@ export default function MobileMenu() {
             >
               Pricing
             </Link>
-
-            <Link
-              href="/login"
-              onClick={closeMenu}
-              className="block px-4 py-3 rounded-xl font-semibold hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
-            >
-              Log in
-            </Link>
           </nav>
 
-          {/* Bottom CTA */}
-          <div className="p-4 border-t border-gray-100 dark:border-slate-800">
-            <Link
-              href="/signup"
-              onClick={closeMenu}
-              className="block w-full text-center bg-primary hover:bg-primary-hover text-white font-bold py-3.5 rounded-xl transition-colors shadow-lg shadow-primary/20"
-            >
-              Start Free
-            </Link>
+          <div className="border-t border-gray-100 dark:border-slate-800 p-4 space-y-3">
+            <div className="flex items-center justify-between rounded-xl bg-gray-50 dark:bg-slate-800 px-4 py-3">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+                  Theme
+                </div>
+                <div className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                  Light / Dark mode
+                </div>
+              </div>
+              <ThemeToggle />
+            </div>
+
+            {isPending ? (
+              <div className="h-12 rounded-xl bg-gray-100 dark:bg-slate-800 animate-pulse" />
+            ) : session ? (
+              <div className="space-y-2">
+                <Link
+                  href="/dashboard/profile"
+                  onClick={closeMenu}
+                  className="block rounded-xl bg-primary text-white font-semibold px-4 py-3 text-center shadow-lg shadow-primary/20"
+                >
+                  Profile
+                </Link>
+                <Link
+                  href="/dashboard"
+                  onClick={closeMenu}
+                  className="block rounded-xl border border-gray-200 dark:border-slate-700 px-4 py-3 text-center font-semibold hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+                >
+                  Dashboard
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Link
+                  href="/login"
+                  onClick={closeMenu}
+                  className="block rounded-xl bg-primary text-white font-semibold px-4 py-3 text-center shadow-lg shadow-primary/20"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/signup"
+                  onClick={closeMenu}
+                  className="block rounded-xl border border-gray-200 dark:border-slate-700 px-4 py-3 text-center font-semibold hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+                >
+                  Start Free
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </div>

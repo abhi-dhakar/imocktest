@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
 import { TEST_TYPES } from "@/lib/constants";
 import Link from "next/link";
+import CloudinaryImage from "@/components/CloudinaryImage";
 
 export default async function AttemptsPage() {
   const user = await getCurrentUser();
@@ -66,10 +67,10 @@ export default async function AttemptsPage() {
 
       {/* Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <SummaryCard label="Total Attempts" value={attempts.length} icon="📋" />
-        <SummaryCard label="Completed" value={submitted.length} icon="✅" />
-        <SummaryCard label="In Progress" value={inProgress.length} icon="⏳" />
-        <SummaryCard label="Avg Score" value={`${avgScore}%`} icon="🎯" />
+        <SummaryCard label="Total Attempts" value={attempts.length} icon="/staticIcons/attempts.webp" />
+        <SummaryCard label="Completed" value={submitted.length} icon="/staticIcons/completed.webp" />
+        <SummaryCard label="In Progress" value={inProgress.length} icon="/staticIcons/time-remaining.webp" />
+        <SummaryCard label="Avg Score" value={`${avgScore}%`} icon="/staticIcons/average-score.webp" />
       </div>
 
       {/* In Progress */}
@@ -171,16 +172,38 @@ export default async function AttemptsPage() {
                     <p className="font-semibold text-sm truncate">
                       {attempt.test.title}
                     </p>
+
                     <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5 flex-wrap">
-                      <span>
-                        {attempt.test.exam.icon} {attempt.test.exam.name}
-                      </span>
+                      {/* Exam */}
+                      <div className="flex items-center gap-1 min-w-0">
+                        <CloudinaryImage
+                          src={attempt.test.exam.icon}
+                          alt={attempt.test.exam.name}
+                          className="h-3 w-3 rounded-full object-cover shrink-0"
+                        />
+                        <span className="truncate">
+                          {attempt.test.exam.name}
+                        </span>
+                      </div>
+
                       <span>•</span>
-                      <span>
-                        {testType?.icon} {testType?.label}
-                      </span>
+
+                      {/* Test Type */}
+                      <div className="flex items-center gap-1">
+                        <img
+                          src={testType?.icon}
+                          alt={testType?.label}
+                          className="h-3 w-3 rounded-full object-cover shrink-0"
+                        />
+                        <span>{testType?.label}</span>
+                      </div>
+
                       <span>•</span>
-                      <span>{formatDate(attempt.submittedAt)}</span>
+
+                      {/* Date */}
+                      <span className="whitespace-nowrap">
+                        {formatDate(attempt.submittedAt)}
+                      </span>
                     </div>
                   </div>
 
@@ -232,8 +255,23 @@ export default async function AttemptsPage() {
 function SummaryCard({ label, value, icon }) {
   return (
     <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 text-center">
-      <div className="text-2xl mb-1">{icon}</div>
+      {/* Icon */}
+      <div className="flex justify-center mb-2">
+        {icon ? (
+          <img
+            src={icon}
+            alt={label}
+            className="h-10 w-10 object-cover"
+          />
+        ) : (
+          <span className="text-2xl">📝</span>
+        )}
+      </div>
+
+      {/* Value */}
       <div className="text-xl font-extrabold">{value}</div>
+
+      {/* Label */}
       <div className="text-xs text-gray-500 mt-0.5">{label}</div>
     </div>
   );

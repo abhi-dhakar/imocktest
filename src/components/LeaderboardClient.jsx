@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import CloudinaryImage from "./CloudinaryImage";
 
 export default function LeaderboardClient({
   exams,
@@ -29,6 +30,11 @@ export default function LeaderboardClient({
     router.push(`/leaderboard?exam=${slug}`);
   };
 
+  const getExamPillWidth = (name) => {
+    const letterCount = name.replace(/\s+/g, "").length;
+    return Math.min(220, 96 + letterCount * 9);
+  };
+
   // My rank
   const myRank = currentUserId
     ? leaderboard.findIndex((e) => e.userId === currentUserId) + 1
@@ -41,7 +47,13 @@ export default function LeaderboardClient({
     <div className="max-w-4xl mx-auto px-4 py-10 sm:py-14">
       {/* Header */}
       <div className="text-center mb-10">
-        <div className="text-5xl mb-4">🏆</div>
+        <div>
+          <img
+            src="/staticIcons/leaderboard.webp"
+            alt="Leaderboard"
+            className="mx-auto h-14 w-14 mb-2"
+          />
+        </div>
         <h1 className="font-heading text-3xl sm:text-4xl font-extrabold">
           Leaderboard
         </h1>
@@ -99,14 +111,22 @@ export default function LeaderboardClient({
                 <button
                   key={exam.id}
                   onClick={() => handleExamSelect(exam.slug)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-all cursor-pointer w-fit flex-shrink-0 ${
                     selectedExam?.id === exam.id
                       ? "bg-primary text-white shadow-md shadow-primary/20"
                       : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-slate-700"
                   }`}
                 >
-                  <span>{exam.icon}</span>
-                  <span>{exam.name}</span>
+                  <div className="flex items-center gap-2">
+                    <CloudinaryImage
+                      src={exam.icon}
+                      alt={exam.name}
+                      width={20}
+                      height={20}
+                      type="exam"
+                    />
+                    <span>{exam.name}</span>
+                  </div>
                 </button>
               ))
             )}
@@ -209,9 +229,17 @@ export default function LeaderboardClient({
           {/* Full Rankings */}
           <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
-              <h2 className="font-heading font-bold text-base sm:text-lg">
-                {selectedExam.icon} {selectedExam.name} Rankings
-              </h2>
+              <div className="font-heading font-bold text-base sm:text-lg">
+                <CloudinaryImage
+                    src={selectedExam.icon}
+                    alt={selectedExam.name}
+                    width={20}
+                    height={20}
+                    type="exam"
+                    className="inline-block mr-1"
+                    />
+                 {selectedExam.name} Rankings
+              </div>
               <span className="text-xs text-gray-500 bg-gray-100 dark:bg-slate-800 px-2.5 py-1 rounded-full">
                 Top {leaderboard.length}
               </span>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import CloudinaryImage from "../CloudinaryImage";
 
 const navItems = [
   {
@@ -90,9 +91,13 @@ export default function DashboardSidebar({ user }) {
               className="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors group"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-xl flex-shrink-0">
-                  {user.targetExam.icon}
-                </span>
+                <CloudinaryImage
+                  src={user.targetExam.icon}
+                  alt={user.targetExam.name}
+                  width={32}
+                  height={32}
+                  type="exam"
+                />
                 <div className="min-w-0">
                   <div className="font-semibold text-sm truncate">
                     {user.targetExam.name}

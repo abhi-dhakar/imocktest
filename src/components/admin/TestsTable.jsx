@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import CloudinaryImage from "@/components/CloudinaryImage";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -110,21 +111,16 @@ export default function TestsTable({ tests, exams }) {
         </form>
 
         <div className="flex flex-wrap gap-2">
-          <select
-            value={examId}
-            onChange={(e) => {
-              setExamId(e.target.value);
-              updateFilters({ examId: e.target.value });
-            }}
-            className="px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm cursor-pointer"
-          >
-            <option value="">All Exams</option>
-            {exams.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.icon} {e.name}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            <ExamDropdown
+              exams={exams}
+              selectedExamId={examId}
+              onSelect={(id) => {
+                setExamId(id);
+                updateFilters({ examId: id });
+              }}
+            />
+          </div>
 
           <select
             value={status}
@@ -238,8 +234,16 @@ export default function TestsTable({ tests, exams }) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 mt-2">
-                      <span>
-                        {test.exam.icon} {test.exam.name}
+                      <span className="flex items-center gap-2">
+                        <CloudinaryImage
+                          src={test.exam.icon}
+                          alt={test.exam.name}
+                          width={20}
+                          height={20}
+                          type="exam"
+                          className="rounded-sm"
+                        />
+                        <span>{test.exam.name}</span>
                       </span>
                       <span>•</span>
                       <span>{testType?.label}</span>
@@ -352,6 +356,88 @@ export default function TestsTable({ tests, exams }) {
               </div>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Small dropdown to show exam icons/images in filters
+function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    function handleDoc(e) {
+      if (!ref.current) return;
+      if (!ref.current.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener("click", handleDoc);
+    return () => document.removeEventListener("click", handleDoc);
+  }, []);
+
+  const selected = exams.find((e) => e.id === selectedExamId);
+
+  return (
+    <div className="relative w-64" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((s) => !s)}
+        className="w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm"
+      >
+        <div className="flex items-center gap-3 truncate">
+          <span className="flex-shrink-0">
+            {selected ? (
+              <CloudinaryImage
+                src={selected.icon}
+                alt={selected.name}
+                width={28}
+                height={28}
+                type="exam"
+                className="rounded-md"
+              />
+            ) : (
+              <span className="text-gray-400">All Exams</span>
+            )}
+          </span>
+          <span className="truncate">{selected ? selected.name : ""}</span>
+        </div>
+        <span className="text-gray-400">▾</span>
+      </button>
+
+      {open && (
+        <div className="absolute z-40 mt-2 w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-lg max-h-60 overflow-auto">
+          <button
+            type="button"
+            onClick={() => {
+              onSelect("");
+              setOpen(false);
+            }}
+            className="w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-slate-800"
+          >
+            <span className="text-sm text-gray-600">All Exams</span>
+          </button>
+          {exams.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              onClick={() => {
+                onSelect(e.id);
+                setOpen(false);
+              }}
+              className="w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-slate-800"
+            >
+              <CloudinaryImage
+                src={e.icon}
+                alt={e.name}
+                width={28}
+                height={28}
+                type="exam"
+                className="rounded-md flex-shrink-0"
+              />
+              <span className="truncate">{e.name}</span>
+            </button>
+          ))}
         </div>
       )}
     </div>

@@ -1,6 +1,8 @@
 // app/page.js
 import Image from "next/image";
 import Link from "next/link";
+import CloudinaryImage from "@/components/CloudinaryImage";
+import { db } from "@/lib/db";
 
 const features = [
   {
@@ -41,20 +43,11 @@ const features = [
   },
 ];
 
-const exams = [
-  { name: "JEE Main", students: "12L+", color: "bg-blue-500" },
-  { name: "NEET", students: "18L+", color: "bg-green-500" },
-  { name: "CAT", students: "2.5L+", color: "bg-purple-500" },
-  { name: "GATE", students: "8L+", color: "bg-orange-500" },
-  { name: "UPSC", students: "10L+", color: "bg-red-500" },
-  { name: "SSC", students: "25L+", color: "bg-teal-500" },
-];
-
 const stats = [
-  { value: "10M+", label: "Questions" },
+  { value: "100k+", label: "Questions" },
   { value: "100+", label: "Exam Categories" },
-  { value: "50K+", label: "Mock Tests" },
-  { value: "1M+", label: "Students" },
+  { value: "5K+", label: "Mock Tests" },
+  { value: "200k+", label: "Students" },
 ];
 
 const steps = [
@@ -176,7 +169,12 @@ const faqs = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const exams = await db.exam.findMany({
+    where: { isActive: true },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, icon: true },
+  });
   return (
     <>
       {/* ==================== HERO SECTION ==================== */}
@@ -333,18 +331,24 @@ export default function Home() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             {exams.map((exam) => (
               <Link
-                key={exam.name}
-                href={`/exams/${exam.name.toLowerCase().replace(" ", "-")}`}
+                key={exam.id}
+                href={`/exams/${exam.name.toLowerCase().replace(/\s+/g, "-")}`}
                 className="group flex flex-col items-center p-6 rounded-2xl border border-border dark:border-border-dark hover:border-primary/30 hover:shadow-lg transition-all duration-300 bg-surface dark:bg-surface-dark"
               >
-                <div
-                  className={`w-12 h-12 ${exam.color} rounded-xl flex items-center justify-center text-white font-bold text-lg mb-3`}
-                >
-                  {exam.name.charAt(0)}
+                <div className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-lg mb-3">
+                  <CloudinaryImage
+                    src={exam.icon}
+                    alt={exam.name}
+                    width={44}
+                    height={44}
+                    type="exam"
+                    className="rounded-md"
+                  />
                 </div>
                 <div className="font-bold text-sm">{exam.name}</div>
                 <div className="text-xs text-muted dark:text-muted-dark mt-1">
-                  {exam.students} students
+                  {/* students count unavailable here; show placeholder */}
+                  Popular
                 </div>
               </Link>
             ))}

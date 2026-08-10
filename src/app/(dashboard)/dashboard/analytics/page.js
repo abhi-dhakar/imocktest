@@ -1,3 +1,4 @@
+import CloudinaryImage from "@/components/CloudinaryImage";
 import { db } from "@/lib/db";
 import { getCurrentUserWithExam } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
@@ -127,7 +128,15 @@ export default async function AnalyticsPage() {
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
           Performance insights for{" "}
           <span className="font-semibold">
-            {user.targetExam.icon} {user.targetExam.name}
+            <CloudinaryImage
+              src={user.targetExam.icon}
+              alt={user.targetExam.name}
+              width={20}
+              height={20}
+              type="exam"
+              className="inline-block mr-1"
+            />
+            {user.targetExam.name}
           </span>
         </p>
       </div>

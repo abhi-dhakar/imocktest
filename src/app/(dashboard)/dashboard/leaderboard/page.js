@@ -1,3 +1,4 @@
+import CloudinaryImage from "@/components/CloudinaryImage";
 import { db } from "@/lib/db";
 import { getCurrentUserWithExam } from "@/lib/session";
 
@@ -95,7 +96,15 @@ export default async function LeaderboardPage() {
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
           Top performers for{" "}
           <span className="font-semibold">
-            {user.targetExam.icon} {user.targetExam.name}
+            <CloudinaryImage
+              src={user.targetExam.icon}
+              alt={user.targetExam.name}
+              width={20}
+              height={20}
+              type="exam"
+              className="inline-block mr-1"
+            />  
+             {user.targetExam.name}
           </span>
         </p>
       </div>

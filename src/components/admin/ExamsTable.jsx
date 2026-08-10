@@ -3,6 +3,8 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
+import CloudinaryImage from "../CloudinaryImage";
 
 export default function ExamsTable({ initialExams }) {
   const router = useRouter();
@@ -156,7 +158,13 @@ export default function ExamsTable({ initialExams }) {
                 >
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="text-2xl">{exam.icon || "📚"}</div>
+                      <CloudinaryImage
+                        src={exam.icon}
+                        alt={`${exam.name} icon`}
+                        width={40}
+                        height={40}
+                        type="exam"
+                      />
                       <div>
                         <div className="font-semibold text-sm">{exam.name}</div>
                         <div className="text-xs text-gray-500 font-mono">

@@ -109,7 +109,7 @@ export default function UserMenu() {
               Dashboard
             </Link>
             <Link
-              href="/profile"
+              href="/dashboard/profile"
               onClick={() => setIsOpen(false)}
               className="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
             >

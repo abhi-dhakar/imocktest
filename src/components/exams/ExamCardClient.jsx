@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import CloudinaryImage from "../CloudinaryImage";
 
 export default function ExamCardClient({ exam, isLoggedIn }) {
   const router = useRouter();
@@ -40,65 +40,68 @@ export default function ExamCardClient({ exam, isLoggedIn }) {
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all group">
-      <div className="p-5 sm:p-6">
-        <div className="flex items-start gap-4">
-          <div className="text-4xl flex-shrink-0">{exam.icon || "📝"}</div>
-          <div className="flex-1 min-w-0">
-            <h3 className="font-heading text-lg font-bold group-hover:text-primary transition-colors">
-              {exam.name}
-            </h3>
-            {exam.description && (
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">
-                {exam.description}
-              </p>
-            )}
+      <div className="p-4 sm:p-5">
+        {/* Row 1: Icon + Name + Category */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="shrink-0">
+            <CloudinaryImage
+              src={exam.icon}
+              alt={exam.name}
+              width={36}
+              height={36}
+              type="subject"
+            />
           </div>
-        </div>
 
-        <div className="flex items-center gap-4 mt-4 text-xs text-gray-500">
-          <div className="flex items-center gap-1.5">
-            <span className="text-primary">📝</span>
-            <span>
-              <strong className="text-gray-700 dark:text-gray-300">
-                {exam._count.tests}
-              </strong>{" "}
-              Tests
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-primary">📚</span>
-            <span>
-              <strong className="text-gray-700 dark:text-gray-300">
-                {exam._count.subjects}
-              </strong>{" "}
-              Subjects
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-primary">👥</span>
-            <span>
-              <strong className="text-gray-700 dark:text-gray-300">
-                {exam._count.users.toLocaleString("en-IN")}
-              </strong>{" "}
-              Students
-            </span>
-          </div>
-        </div>
+          <h3 className="flex-1 min-w-0 font-heading text-base sm:text-lg font-bold group-hover:text-primary transition-colors truncate">
+            {exam.name}
+          </h3>
 
-        {exam.category && (
-          <div className="mt-3">
-            <span className="text-xs font-semibold bg-primary/10 text-primary px-2.5 py-1 rounded-full">
+          {exam.category && (
+            <span className="shrink-0 text-[10px] font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">
               {exam.category}
             </span>
-          </div>
+          )}
+        </div>
+
+        {/* Description */}
+        {exam.description && (
+          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-2 sm:mt-3">
+            {exam.description}
+          </p>
         )}
+
+        {/* Stats */}
+        <div className="grid grid-cols-3 mt-3 sm:mt-4 text-[11px] sm:text-xs text-gray-500">
+          <div className="flex flex-col items-center">
+            <strong className="text-sm sm:text-base font-heading text-gray-700 dark:text-gray-300">
+              {exam._count.tests}
+            </strong>
+            <span>Tests</span>
+          </div>
+
+          <div className="flex flex-col items-center">
+            <strong className="text-sm sm:text-base font-heading text-gray-700 dark:text-gray-300">
+              {exam._count.subjects}
+            </strong>
+            <span>Subjects</span>
+          </div>
+
+          <div className="flex flex-col items-center">
+            <strong className="text-sm sm:text-base font-heading text-gray-700 dark:text-gray-300">
+              {exam._count.users.toLocaleString("en-IN")}
+            </strong>
+            <span>Students</span>
+          </div>
+        </div>
       </div>
 
-      <div className="border-t border-gray-100 dark:border-slate-800 p-4 bg-gray-50/50 dark:bg-slate-800/30">
+      {/* Footer Button */}
+      <div className="border-t border-gray-100 dark:border-slate-800 p-3 sm:p-4 bg-gray-50/50 dark:bg-slate-800/30">
         <button
           onClick={handleSelect}
           disabled={loading}
-          className="w-full block text-center bg-primary hover:bg-primary-hover text-white font-semibold py-2.5 rounded-xl text-sm transition-colors disabled:opacity-50"
+          className="w-full block text-center bg-primary hover:bg-primary-hover text-white font-semibold py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm transition-colors disabled:opacity-50"
         >
           {loading ? "Selecting..." : "Select This Exam →"}
         </button>

@@ -920,7 +920,11 @@ function TestCard({ test, isAttempted, userAttempt, user }) {
             </h4>
           </div>
           <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg flex-shrink-0">
-            {testType?.icon || "📝"}
+            {testType?.icon ? (
+              <img src={testType.icon} alt={testType.label} className="h-full w-full object-cover" />
+            ) : (
+              "📝"
+            )}
           </div>
         </div>
 

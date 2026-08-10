@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { getCurrentUserWithExam } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
+import CloudinaryImage from "@/components/CloudinaryImage";
 
 export default async function DashboardPage() {
   const user = await getCurrentUserWithExam();
@@ -126,9 +127,17 @@ export default async function DashboardPage() {
           </h1>
           <p className="text-blue-100 mt-2 text-sm">
             Preparing for{" "}
-            <span className="font-bold text-white">
+            {/* <span className="font-bold text-white">
               {user.targetExam.icon} {user.targetExam.name}
-            </span>
+            </span> */}
+            <CloudinaryImage
+              src={user.targetExam.icon}
+              alt={user.targetExam.name}
+              width={20}
+              height={20}
+              type="exam"
+              className="inline-block mr-1"
+            />
           </p>
 
           {/* Mini Stats */}
@@ -144,28 +153,28 @@ export default async function DashboardPage() {
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          icon="📝"
+          icon="/staticIcons/test.webp"
           label="Total Tests"
           value={totalTests}
           sub="available for you"
           color="blue"
         />
         <StatCard
-          icon="✅"
+          icon="/staticIcons/completed.webp"
           label="Completed"
           value={uniqueTestsAttempted}
           sub={`${Math.round((uniqueTestsAttempted / totalTests) * 100) || 0}% done`}
           color="green"
         />
         <StatCard
-          icon="⏳"
+          icon="/staticIcons/time-remaining.webp"
           label="Remaining"
           value={testsRemaining}
           sub="tests to go"
           color="orange"
         />
         <StatCard
-          icon="🎯"
+          icon="/staticIcons/average-score.webp"
           label="Avg Score"
           value={`${avgScore}%`}
           sub="across all tests"
@@ -264,25 +273,25 @@ export default async function DashboardPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <QuickAction
                 href="/dashboard/tests"
-                icon="📝"
+                icon="/staticIcons/test.webp"
                 label="Take Test"
                 color="bg-primary/10 text-primary hover:bg-primary hover:text-white"
               />
               <QuickAction
                 href="/dashboard/analytics"
-                icon="📊"
+                icon="/staticIcons/analytics.webp"
                 label="Analytics"
                 color="bg-purple-50 dark:bg-purple-950/20 text-purple-600 hover:bg-purple-600 hover:text-white"
               />
               <QuickAction
                 href="/dashboard/leaderboard"
-                icon="🏆"
+                icon="/staticIcons/leaderboard.webp"
                 label="Leaderboard"
                 color="bg-yellow-50 dark:bg-yellow-950/20 text-yellow-600 hover:bg-yellow-600 hover:text-white"
               />
               <QuickAction
                 href="/dashboard/attempts"
-                icon="📋"
+                icon="/staticIcons/history.webp"
                 label="History"
                 color="bg-green-50 dark:bg-green-950/20 text-green-600 hover:bg-green-600 hover:text-white"
               />
@@ -350,25 +359,25 @@ export default async function DashboardPage() {
               <PerfRow
                 label="Best Score"
                 value={`${bestScore}%`}
-                icon="🏆"
+                icon="/staticIcons/best-score.webp"
                 color="text-green-600"
               />
               <PerfRow
                 label="Avg Score"
                 value={`${avgScore}%`}
-                icon="📊"
+                icon="/staticIcons/average-score.webp"
                 color="text-blue-600"
               />
               <PerfRow
                 label="Tests Done"
                 value={uniqueTestsAttempted}
-                icon="✅"
+                icon="/staticIcons/completed.webp"
                 color="text-purple-600"
               />
               <PerfRow
                 label="Day Streak"
                 value={`${streak} days`}
-                icon="🔥"
+                icon="/staticIcons/streak.webp"
                 color="text-orange-600"
               />
             </div>
@@ -376,7 +385,14 @@ export default async function DashboardPage() {
 
           {/* Change Exam */}
           <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl p-5 text-white">
-            <div className="text-2xl mb-2">{user.targetExam.icon}</div>
+           <CloudinaryImage
+              src={user.targetExam.icon}
+              alt={user.targetExam.name}
+              width={20}  
+              height={20}
+              type="exam"
+             
+            />
             <h3 className="font-bold text-sm mb-1">{user.targetExam.name}</h3>
             <p className="text-xs text-slate-400 mb-3">
               Your current target exam
@@ -453,7 +469,11 @@ function StatCard({ icon, label, value, sub, color }) {
       <div
         className={`h-10 w-10 rounded-xl flex items-center justify-center text-xl mb-3 ${colors[color]}`}
       >
-        {icon}
+        {icon ? (
+          <img src={icon} alt={label} className="h-full w-full object-cover" />
+        ) : (
+          "📝"
+        )}
       </div>
       <div className="text-2xl font-extrabold">{value}</div>
       <div className="text-sm font-semibold text-gray-700 dark:text-gray-300 mt-0.5">
@@ -470,7 +490,13 @@ function QuickAction({ href, icon, label, color }) {
       href={href}
       className={`flex flex-col items-center gap-2 p-4 rounded-xl border border-transparent transition-all font-semibold text-sm ${color}`}
     >
-      <span className="text-2xl">{icon}</span>
+      <span className="text-2xl">
+        {icon ? (
+          <img src={icon} alt={label} className="h-10 w-10 object-cover" />
+        ) : (
+          "📝"
+        )}
+      </span>
       <span>{label}</span>
     </Link>
   );
@@ -480,7 +506,13 @@ function PerfRow({ label, value, icon, color }) {
   return (
     <div className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-slate-800 last:border-0">
       <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-        <span>{icon}</span>
+        <span>
+          {icon ? (
+            <img src={icon} alt={label} className="h-6 w-6 object-cover" />
+          ) : (
+            "📝"
+          )}
+        </span>
         <span>{label}</span>
       </div>
       <span className={`text-sm font-bold ${color}`}>{value}</span>

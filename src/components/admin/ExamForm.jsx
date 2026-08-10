@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import ImageUpload from "./ImageUpload";
 
 const CATEGORIES = [
   "Engineering",
@@ -160,23 +161,16 @@ export default function ExamForm({ exam }) {
 
         {/* Icon */}
         <div>
-          <label className="block text-sm font-semibold mb-1.5">Icon</label>
-          <div className="flex gap-3">
-            <input
-              type="text"
+            <ImageUpload
               value={formData.icon}
-              onChange={(e) => handleChange("icon", e.target.value)}
-              placeholder="🎯"
-              maxLength={4}
-              className="w-24 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:border-primary text-center text-xl"
+              onChange={(url) => handleChange("icon", url)}
+              folder="icons/exams"
+              label="Exam Icon"
+              helpText="Upload a square PNG icon for this exam. Recommended: 200×200px"
+              aspectRatio="square"
+              maxSizeMB={2}
             />
-            <div className="flex-1 flex items-center px-4 rounded-xl bg-gray-50 dark:bg-slate-800/50 text-sm text-gray-500">
-              Preview: {formData.icon || "📚"} {formData.name || "Your Exam"}
-            </div>
-          </div>
-          <p className="text-xs text-gray-500 mt-1">
-            Use an emoji (e.g., 🔬, 🏥, ⚖️)
-          </p>
+         
         </div>
 
         {/* Description */}

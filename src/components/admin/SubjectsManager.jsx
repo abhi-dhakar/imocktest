@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import TreeNode from "./TreeNode";
+import CloudinaryImage from "../CloudinaryImage";
 
 export default function SubjectsManager({ exams }) {
   const [selectedExam, setSelectedExam] = useState(null);
@@ -102,7 +103,13 @@ export default function SubjectsManager({ exams }) {
                   : "hover:bg-gray-50 dark:hover:bg-slate-800"
               }`}
             >
-              <span className="text-xl flex-shrink-0">{exam.icon || "📚"}</span>
+              <CloudinaryImage
+                src={exam.icon}
+                alt={exam.name}
+                width={40}
+                height={40}
+                type="exam"
+              />
               <div className="flex-1 min-w-0">
                 <div className="font-semibold text-sm truncate">
                   {exam.name}
@@ -124,7 +131,13 @@ export default function SubjectsManager({ exams }) {
             {/* Header */}
             <div className="p-5 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-3">
-                <span className="text-2xl">{selectedExam.icon || "📚"}</span>
+                <CloudinaryImage
+                  src={selectedExam.icon}
+                  alt={selectedExam.name}
+                  width={40}
+                  height={40}
+                  type="exam"
+                />
                 <div>
                   <div className="font-bold">{selectedExam.name}</div>
                   <div className="text-xs text-gray-500">

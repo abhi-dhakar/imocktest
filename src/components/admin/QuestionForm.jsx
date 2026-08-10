@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import CloudinaryImage from "../CloudinaryImage";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { QUESTION_TYPES, DIFFICULTY_LEVELS } from "@/lib/constants";
@@ -93,6 +94,7 @@ export default function QuestionForm({ question, exams }) {
     }
   }, [isEdit, question]);
 
+  const selectedExam = exams?.find((e) => e.id === selectedExamId);
   const handleTypeChange = (newType) => {
     let options = formData.options;
     let correctAnswer = "";
@@ -298,23 +300,32 @@ export default function QuestionForm({ question, exams }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs text-gray-500 mb-1">Exam</label>
-                <select
-                  value={selectedExamId}
-                  onChange={(e) => {
-                    setSelectedExamId(e.target.value);
-                    setSelectedSubjectId("");
-                    setSelectedChapterId("");
-                    setFormData({ ...formData, topicId: "" });
-                  }}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm cursor-pointer"
-                >
-                  <option value="">Select exam</option>
-                  {exams.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.icon} {e.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-3">
+                  <ExamDropdown
+                    exams={exams}
+                    selectedExamId={selectedExamId}
+                    onSelect={(id) => {
+                      setSelectedExamId(id);
+                      setSelectedSubjectId("");
+                      setSelectedChapterId("");
+                      setFormData({ ...formData, topicId: "" });
+                    }}
+                  />
+
+                  {/* Preview of selected exam icon (shows image when URL present) */}
+                  <div className="flex-shrink-0">
+                    {selectedExamId ? (
+                      <CloudinaryImage
+                        src={selectedExam?.icon}
+                        alt={selectedExam?.name}
+                        width={40}
+                        height={40}
+                        type="exam"
+                        className="rounded-md"
+                      />
+                    ) : null}
+                  </div>
+                </div>
               </div>
               <div>
                 <label className="block text-xs text-gray-500 mb-1">
@@ -573,6 +584,80 @@ export default function QuestionForm({ question, exams }) {
             </Link>
           </div>
         </form>
+      )}
+    </div>
+  );
+}
+
+// Small custom dropdown so we can render icons inside options
+function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    function handleDoc(e) {
+      if (!ref.current) return;
+      if (!ref.current.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener("click", handleDoc);
+    return () => document.removeEventListener("click", handleDoc);
+  }, []);
+
+  const selected = exams.find((e) => e.id === selectedExamId);
+
+  return (
+    <div className="relative w-full" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((s) => !s)}
+        className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+      >
+        <div className="flex items-center gap-2 truncate">
+          <span className="flex-shrink-0">
+            {selected ? (
+              <CloudinaryImage
+                src={selected.icon}
+                alt={selected.name}
+                width={28}
+                height={28}
+                type="exam"
+                className="rounded-md"
+              />
+            ) : (
+              <span className="text-gray-400">📝</span>
+            )}
+          </span>
+          <span className="truncate">
+            {selected ? selected.name : "Select exam"}
+          </span>
+        </div>
+        <span className="text-gray-400">▾</span>
+      </button>
+
+      {open && (
+        <div className="absolute z-40 mt-2 w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-lg max-h-60 overflow-auto">
+          {exams.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              onClick={() => {
+                onSelect(e.id);
+                setOpen(false);
+              }}
+              className="w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-slate-800"
+            >
+              <CloudinaryImage
+                src={e.icon}
+                alt={e.name}
+                width={28}
+                height={28}
+                type="exam"
+                className="rounded-md flex-shrink-0"
+              />
+              <span className="truncate">{e.name}</span>
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );
