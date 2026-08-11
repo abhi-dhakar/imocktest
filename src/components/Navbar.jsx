@@ -15,7 +15,10 @@ export default async function Navbar() {
     // Fall back to an empty list to avoid build-time crashes. Deploy-time fixes
     // should set a reachable DATABASE_URL or use Prisma Data Proxy / client-side fetching.
     // eslint-disable-next-line no-console
-    console.error("Navbar: failed to load exams (DB unreachable)", err?.message || err);
+    console.error(
+      "Navbar: failed to load exams (DB unreachable)",
+      err?.message || err,
+    );
     exams = [];
   }
 
