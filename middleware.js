@@ -7,7 +7,11 @@ const authRoutes = ["/login", "/signup", "/forgot-password", "/reset-password"];
 export async function middleware(request) {
   const { pathname } = request.nextUrl;
 
-  const sessionCookie = request.cookies.get("imocktest.session_token");
+  // Check both dev and production cookie names
+  const sessionCookie =
+    request.cookies.get("imocktest.session_token") ||
+    request.cookies.get("__Secure-imocktest.session_token");
+
   const isAuthenticated = !!sessionCookie;
 
   // Redirect authenticated users away from auth pages
