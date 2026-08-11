@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { QUESTION_TYPES, getDifficultyClass } from "@/lib/constants";
 
 export default function QuestionDisplay({
@@ -38,21 +39,22 @@ export default function QuestionDisplay({
         )}
       </div>
 
-      {/* Question Text */}
+      {/* Question Text + Images */}
       <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 mb-4">
+        {/* Question Text */}
         <p className="text-base leading-relaxed font-medium whitespace-pre-wrap">
           {question.text}
         </p>
 
-        {/* Images */}
+        {/* ═══ IMAGES ═══ */}
         {question.images?.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="mt-5 space-y-3">
             {question.images.map((img, i) => (
-              <img
+              <QuestionImage
                 key={i}
                 src={img}
-                alt={`Question image ${i + 1}`}
-                className="max-h-48 rounded-lg border border-gray-200 dark:border-slate-700 object-contain"
+                index={i}
+                total={question.images.length}
               />
             ))}
           </div>
@@ -71,8 +73,117 @@ export default function QuestionDisplay({
   );
 }
 
+// ─── Question Image ────────────────────────────────────────
+function QuestionImage({ src, index, total }) {
+  const [expanded, setExpanded] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(false);
+
+  if (error) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-red-500 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900 rounded-xl px-4 py-3">
+        <span>⚠️</span>
+        <span>Failed to load image {index + 1}</span>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div
+        className={`relative rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden bg-gray-50 dark:bg-slate-800 cursor-zoom-in ${
+          !loaded ? "min-h-24" : ""
+        }`}
+        onClick={() => setExpanded(true)}
+      >
+        {/* Loading skeleton */}
+        {!loaded && !error && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          </div>
+        )}
+
+        {/* Image */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={`Figure ${index + 1}`}
+          onLoad={() => setLoaded(true)}
+          onError={() => setError(true)}
+          className={`w-full max-h-72 object-contain p-2 transition-opacity duration-300 ${
+            loaded ? "opacity-100" : "opacity-0"
+          }`}
+          loading="lazy"
+        />
+
+        {/* Figure label + zoom hint */}
+        {loaded && (
+          <div className="flex items-center justify-between px-3 py-1.5 border-t border-gray-100 dark:border-slate-700 bg-white dark:bg-slate-900">
+            {total > 1 ? (
+              <span className="text-[10px] text-gray-400 font-semibold">
+                Figure {index + 1} of {total}
+              </span>
+            ) : (
+              <span className="text-[10px] text-gray-400">Figure</span>
+            )}
+            <span className="text-[10px] text-gray-400 flex items-center gap-1">
+              <svg
+                className="h-3 w-3"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"
+                />
+              </svg>
+              Click to zoom
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Fullscreen Modal */}
+      {expanded && (
+        <div
+          className="fixed inset-0 bg-black/90 z-[99999] flex items-center justify-center p-4"
+          onClick={() => setExpanded(false)}
+        >
+          <div className="relative max-w-5xl w-full">
+            {/* Close button */}
+            <button
+              onClick={() => setExpanded(false)}
+              className="absolute -top-10 right-0 text-white/70 hover:text-white font-semibold text-sm cursor-pointer"
+            >
+              ✕ Close
+            </button>
+
+            {/* Full image */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={src}
+              alt={`Figure ${index + 1}`}
+              className="w-full max-h-[85vh] object-contain rounded-xl"
+              onClick={(e) => e.stopPropagation()}
+            />
+
+            {total > 1 && (
+              <p className="text-center text-white/50 text-xs mt-3">
+                Figure {index + 1} of {total}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────
-// Answer Input (switches by question type)
+// Answer Input
 // ─────────────────────────────────────────────────────────────
 function AnswerInput({ question, selectedAnswer, onAnswer }) {
   switch (question.type) {
@@ -96,7 +207,9 @@ function AnswerInput({ question, selectedAnswer, onAnswer }) {
       );
 
     case "INTEGER":
-      return <IntegerInput value={selectedAnswer ?? ""} onChange={onAnswer} />;
+      return (
+        <IntegerInput value={selectedAnswer ?? ""} onChange={onAnswer} />
+      );
 
     case "NUMERICAL":
       return (
@@ -130,10 +243,9 @@ function AnswerInput({ question, selectedAnswer, onAnswer }) {
   }
 }
 
-// ─── MCQ ──────────────────────────────────────────────────────
+// ─── MCQ ──────────────────────────────────────────────────
 function MCQInput({ options, selected, onSelect }) {
   if (!options || !Array.isArray(options)) return null;
-
   const labels = ["A", "B", "C", "D", "E", "F"];
 
   return (
@@ -172,10 +284,9 @@ function MCQInput({ options, selected, onSelect }) {
   );
 }
 
-// ─── Multiple Correct ─────────────────────────────────────────
+// ─── Multiple Correct ─────────────────────────────────────
 function MultipleCorrectInput({ options, selected, onSelect }) {
   if (!options || !Array.isArray(options)) return null;
-
   const labels = ["A", "B", "C", "D", "E", "F"];
   const selectedArr = Array.isArray(selected) ? selected : [];
 
@@ -222,7 +333,7 @@ function MultipleCorrectInput({ options, selected, onSelect }) {
   );
 }
 
-// ─── Integer ──────────────────────────────────────────────────
+// ─── Integer ──────────────────────────────────────────────
 function IntegerInput({ value, onChange }) {
   return (
     <div>
@@ -248,7 +359,7 @@ function IntegerInput({ value, onChange }) {
   );
 }
 
-// ─── Numerical ────────────────────────────────────────────────
+// ─── Numerical ────────────────────────────────────────────
 function NumericalInput({ value, onChange }) {
   return (
     <div>
@@ -274,7 +385,7 @@ function NumericalInput({ value, onChange }) {
   );
 }
 
-// ─── Match the Following ──────────────────────────────────────
+// ─── Match the Following ──────────────────────────────────
 function MatchInput({ options, selected, onSelect }) {
   if (!options || !options.left || !options.right) return null;
 
@@ -282,7 +393,6 @@ function MatchInput({ options, selected, onSelect }) {
 
   const handleMatch = (leftIdx, rightIdx) => {
     const newMatches = { ...currentMatches };
-    // Toggle: if already matched to this, unmatch
     if (newMatches[leftIdx] === rightIdx) {
       delete newMatches[leftIdx];
     } else {
@@ -349,7 +459,10 @@ function MatchInput({ options, selected, onSelect }) {
             <tr className="border-t border-gray-100 dark:border-slate-800">
               <td className="p-3 text-xs text-gray-400">Column B →</td>
               {options.right.map((rightItem, ri) => (
-                <td key={ri} className="p-3 text-xs text-center text-gray-500">
+                <td
+                  key={ri}
+                  className="p-3 text-xs text-center text-gray-500"
+                >
                   {rightItem}
                 </td>
               ))}

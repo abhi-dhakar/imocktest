@@ -19,6 +19,7 @@ export async function POST(request) {
       timeEstimate,
       tags,
       topicId,
+      images, // ← ADD THIS
     } = body;
 
     if (!text?.trim() || !type || !topicId) {
@@ -46,7 +47,7 @@ export async function POST(request) {
         timeEstimate: timeEstimate ?? 120,
         tags: tags || [],
         topicId,
-        images: [],
+        images: images || [], // ← FIXED: use uploaded images
       },
     });
 

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import CloudinaryImage from "../CloudinaryImage";
+import QuestionImagesUpload from "./QuestionImagesUpload";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { QUESTION_TYPES, DIFFICULTY_LEVELS } from "@/lib/constants";
@@ -23,6 +24,7 @@ export default function QuestionForm({ question, exams }) {
 
   const [formData, setFormData] = useState({
     text: question?.text || "",
+    images: question?.images || [],
     type: question?.type || "MCQ",
     options: question?.options || DEFAULT_OPTIONS_BY_TYPE.MCQ,
     correctAnswer: question?.correctAnswer ?? "",
@@ -87,14 +89,8 @@ export default function QuestionForm({ question, exams }) {
       .then((d) => setTopics(d.topics || []));
   }, [selectedChapterId]);
 
-  // Preload chain for edit mode
-  useEffect(() => {
-    if (isEdit && question?.topic) {
-      // Already set in state above
-    }
-  }, [isEdit, question]);
-
   const selectedExam = exams?.find((e) => e.id === selectedExamId);
+
   const handleTypeChange = (newType) => {
     let options = formData.options;
     let correctAnswer = "";
@@ -155,7 +151,10 @@ export default function QuestionForm({ question, exams }) {
   };
 
   const removeTag = (tag) => {
-    setFormData({ ...formData, tags: formData.tags.filter((t) => t !== tag) });
+    setFormData({
+      ...formData,
+      tags: formData.tags.filter((t) => t !== tag),
+    });
   };
 
   const validate = () => {
@@ -311,10 +310,8 @@ export default function QuestionForm({ question, exams }) {
                       setFormData({ ...formData, topicId: "" });
                     }}
                   />
-
-                  {/* Preview of selected exam icon (shows image when URL present) */}
-                  <div className="flex-shrink-0">
-                    {selectedExamId ? (
+                  {selectedExamId && (
+                    <div className="flex-shrink-0">
                       <CloudinaryImage
                         src={selectedExam?.icon}
                         alt={selectedExam?.name}
@@ -323,8 +320,8 @@ export default function QuestionForm({ question, exams }) {
                         type="exam"
                         className="rounded-md"
                       />
-                    ) : null}
-                  </div>
+                    </div>
+                  )}
                 </div>
               </div>
               <div>
@@ -393,21 +390,34 @@ export default function QuestionForm({ question, exams }) {
             </div>
           </div>
 
-          {/* Question Text */}
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6">
-            <label className="block text-sm font-bold mb-2">
-              Question <span className="text-red-500">*</span>
-            </label>
-            <textarea
-              required
-              value={formData.text}
-              onChange={(e) =>
-                setFormData({ ...formData, text: e.target.value })
-              }
-              placeholder="Enter the question..."
-              rows={4}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:border-primary resize-none"
-            />
+          {/* Question Text + Images */}
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+            {/* Question Text */}
+            <div>
+              <label className="block text-sm font-bold mb-2">
+                Question Text <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                required
+                value={formData.text}
+                onChange={(e) =>
+                  setFormData({ ...formData, text: e.target.value })
+                }
+                placeholder="Enter the question text..."
+                rows={4}
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:border-primary resize-none"
+              />
+            </div>
+
+            {/* ═══ QUESTION IMAGES UPLOAD ═══ */}
+            <div className="border-t border-gray-100 dark:border-slate-800 pt-4">
+              <QuestionImagesUpload
+                images={formData.images}
+                onChange={(newImages) =>
+                  setFormData({ ...formData, images: newImages })
+                }
+              />
+            </div>
           </div>
 
           {/* Options / Answer based on type */}
@@ -422,7 +432,10 @@ export default function QuestionForm({ question, exams }) {
 
           {/* Explanation */}
           <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6">
-            <label className="block text-sm font-bold mb-2">Explanation</label>
+            <label className="block text-sm font-bold mb-2">
+              Explanation{" "}
+              <span className="text-gray-400 font-normal">(optional)</span>
+            </label>
             <textarea
               value={formData.explanation}
               onChange={(e) =>
@@ -589,7 +602,7 @@ export default function QuestionForm({ question, exams }) {
   );
 }
 
-// Small custom dropdown so we can render icons inside options
+// ─── Exam Dropdown ─────────────────────────────────────────
 function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -618,20 +631,20 @@ function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
               <CloudinaryImage
                 src={selected.icon}
                 alt={selected.name}
-                width={28}
-                height={28}
+                width={24}
+                height={24}
                 type="exam"
                 className="rounded-md"
               />
             ) : (
-              <span className="text-gray-400">📝</span>
+              <span className="text-gray-400 text-lg">📝</span>
             )}
           </span>
           <span className="truncate">
             {selected ? selected.name : "Select exam"}
           </span>
         </div>
-        <span className="text-gray-400">▾</span>
+        <span className="text-gray-400 flex-shrink-0">▾</span>
       </button>
 
       {open && (
@@ -644,17 +657,19 @@ function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
                 onSelect(e.id);
                 setOpen(false);
               }}
-              className="w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-slate-800"
+              className={`w-full text-left px-3 py-2.5 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors ${
+                selectedExamId === e.id ? "bg-primary/5 text-primary" : ""
+              }`}
             >
               <CloudinaryImage
                 src={e.icon}
                 alt={e.name}
-                width={28}
-                height={28}
+                width={24}
+                height={24}
                 type="exam"
                 className="rounded-md flex-shrink-0"
               />
-              <span className="truncate">{e.name}</span>
+              <span className="truncate text-sm">{e.name}</span>
             </button>
           ))}
         </div>
@@ -663,8 +678,7 @@ function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
   );
 }
 
-// ==================== Answer Section Component ====================
-
+// ─── Answer Section ────────────────────────────────────────
 function QuestionAnswerSection({
   formData,
   setFormData,
@@ -764,7 +778,7 @@ function QuestionAnswerSection({
 
           <p className="text-xs text-gray-500 mt-2">
             {type === "MULTIPLE_CORRECT"
-              ? "Click letters (A, B, C...) to mark all correct answers"
+              ? "Click letters to mark all correct answers"
               : "Click the letter to mark it as the correct answer"}
           </p>
         </div>
@@ -784,7 +798,7 @@ function QuestionAnswerSection({
             className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:border-primary text-lg font-mono"
           />
           <p className="text-xs text-gray-500 mt-2">
-            Only whole numbers accepted (no decimals)
+            Only whole numbers accepted
           </p>
         </div>
       )}
@@ -809,22 +823,21 @@ function QuestionAnswerSection({
       {/* MATCH THE FOLLOWING */}
       {type === "MATCH_THE_FOLLOWING" && (
         <div className="text-sm text-gray-500 p-4 bg-gray-50 dark:bg-slate-800/50 rounded-xl">
-          🚧 Match the Following builder coming soon. For now, use MCQ format.
+          🚧 Match the Following builder coming soon.
         </div>
       )}
 
       {/* CASE STUDY */}
       {type === "CASE_STUDY" && (
         <div className="text-sm text-gray-500 p-4 bg-gray-50 dark:bg-slate-800/50 rounded-xl">
-          🚧 Case Study builder coming soon. For now, use MCQ format.
+          🚧 Case Study builder coming soon.
         </div>
       )}
     </div>
   );
 }
 
-// ==================== Preview Component ====================
-
+// ─── Preview ───────────────────────────────────────────────
 function QuestionPreview({ formData }) {
   return (
     <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-5">
@@ -836,12 +849,27 @@ function QuestionPreview({ formData }) {
         </span>
       </div>
 
-      <div>
-        <div className="text-base font-medium whitespace-pre-wrap">
-          {formData.text || "Question text will appear here..."}
-        </div>
+      {/* Question Text */}
+      <div className="text-base font-medium whitespace-pre-wrap">
+        {formData.text || "Question text will appear here..."}
       </div>
 
+      {/* Images Preview */}
+      {formData.images?.length > 0 && (
+        <div className="flex flex-wrap gap-3">
+          {formData.images.map((img, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={i}
+              src={img}
+              alt={`Image ${i + 1}`}
+              className="max-h-48 rounded-xl border border-gray-200 dark:border-slate-700 object-contain"
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Options */}
       {["MCQ", "MULTIPLE_CORRECT", "ASSERTION_REASON"].includes(
         formData.type,
       ) &&
@@ -863,6 +891,7 @@ function QuestionPreview({ formData }) {
           </div>
         )}
 
+      {/* Integer/Numerical */}
       {["INTEGER", "NUMERICAL"].includes(formData.type) && (
         <div className="p-4 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-xl">
           <input
@@ -874,6 +903,7 @@ function QuestionPreview({ formData }) {
         </div>
       )}
 
+      {/* Marks */}
       <div className="flex items-center gap-4 text-xs text-gray-500 pt-4 border-t border-gray-100 dark:border-slate-800">
         <span>
           <strong>+{formData.positiveMarks}</strong> marks (correct)

@@ -17,6 +17,7 @@ export async function PATCH(request, { params }) {
       where: { id },
       data: {
         ...(body.text !== undefined && { text: body.text.trim() }),
+        ...(body.images !== undefined && { images: body.images }), // ← ADD THIS
         ...(body.options !== undefined && { options: body.options }),
         ...(body.correctAnswer !== undefined && {
           correctAnswer: body.correctAnswer,
