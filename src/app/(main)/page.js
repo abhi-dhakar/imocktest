@@ -1,6 +1,7 @@
 // app/page.js
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 import CloudinaryImage from "@/components/CloudinaryImage";
 import { db } from "@/lib/db";
 
@@ -170,6 +171,9 @@ const faqs = [
 ];
 
 export default async function Home() {
+  // Exam data must be read at request time, not baked into the deployment.
+  await connection();
+
   let exams = [];
   try {
     exams = await db.exam.findMany({

@@ -7,29 +7,90 @@ datasource db {
   provider = "postgresql"
 }
 
+// ==================== ENUMS ====================
+// Moved to top - enums should be defined before use
+
+enum Role {
+  STUDENT
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum QuestionType {
+  MCQ
+  MULTIPLE_CORRECT
+  INTEGER
+  NUMERICAL
+  MATCH_THE_FOLLOWING
+  ASSERTION_REASON
+  CASE_STUDY
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum TestType {
+  FULL_MOCK
+  SECTIONAL
+  CHAPTER
+  TOPIC
+  PREVIOUS_YEAR
+  CUSTOM
+}
+
+enum AccessType {
+  FREE
+  PREMIUM
+}
+
+enum TestStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+  ARCHIVED
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  TIMED_OUT
+}
+
 // ==================== AUTH TABLES ====================
 
 model User {
-  id            String    @id
+  id            String   @id
   name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
+  email         String   @unique
+  emailVerified Boolean  @default(false)
   image         String?
-  role          String    @default("STUDENT")
-  isPremium     Boolean   @default(false)
-  isBanned      Boolean   @default(false)
+  
+  // ✅ Fixed: use Role enum instead of String
+  role          Role     @default(STUDENT)
+  isPremium     Boolean  @default(false)
+  isBanned      Boolean  @default(false)
 
   // Onboarding
-  hasOnboarded  Boolean   @default(false)
+  hasOnboarded  Boolean  @default(false)
   targetExamId  String?
 
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  sessions   Session[]
-  accounts   Account[]
-  targetExam Exam?     @relation(fields: [targetExamId], references: [id], onDelete: SetNull)
+  // Relations
+  sessions     Session[]
+  accounts     Account[]
+  testAttempts TestAttempt[] // ✅ Added missing relation
+  targetExam   Exam?         @relation(fields: [targetExamId], references: [id], onDelete: SetNull)
 
+  // ✅ Added useful indexes
+  @@index([role])
+  @@index([isPremium])
+  @@index([isBanned])
+  @@index([targetExamId])
   @@map("users")
 }
 
@@ -45,6 +106,9 @@ model Session {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // ✅ Added index - frequent lookup by userId and expiresAt
+  @@index([userId])
+  @@index([expiresAt])
   @@map("sessions")
 }
 
@@ -65,6 +129,9 @@ model Account {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // ✅ Added composite index - common auth lookup pattern
+  @@unique([providerId, accountId])
+  @@index([userId])
   @@map("accounts")
 }
 
@@ -76,15 +143,10 @@ model Verification {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
+  // ✅ Added indexes - frequent lookup pattern
+  @@index([identifier])
+  @@index([expiresAt])
   @@map("verifications")
-}
-
-// ==================== ENUMS ====================
-
-enum Role {
-  STUDENT
-  ADMIN
-  SUPER_ADMIN
 }
 
 // ==================== EXAM STRUCTURE ====================
@@ -105,6 +167,8 @@ model Exam {
   users    User[]
   levels   Level[]
 
+  @@index([isActive])
+  @@index([category])
   @@map("exams")
 }
 
@@ -179,23 +243,8 @@ model Question {
   @@index([topicId])
   @@index([type])
   @@index([difficulty])
+  @@index([isActive])  // ✅ Added - common filter
   @@map("questions")
-}
-
-enum QuestionType {
-  MCQ
-  MULTIPLE_CORRECT
-  INTEGER
-  NUMERICAL
-  MATCH_THE_FOLLOWING
-  ASSERTION_REASON
-  CASE_STUDY
-}
-
-enum Difficulty {
-  EASY
-  MEDIUM
-  HARD
 }
 
 // ==================== LEVELS ====================
@@ -217,6 +266,8 @@ model Level {
   tests Test[]
 
   @@unique([examId, number])
+  @@index([examId])   // ✅ Added - frequent lookup
+  @@index([isActive]) // ✅ Added - common filter
   @@map("levels")
 }
 
@@ -254,6 +305,8 @@ model Test {
   @@index([examId])
   @@index([levelId])
   @@index([status])
+  @@index([testType])    // ✅ Added - common filter
+  @@index([accessType])  // ✅ Added - common filter
   @@map("tests")
 }
 
@@ -268,28 +321,8 @@ model TestQuestion {
 
   @@unique([testId, questionId])
   @@index([testId])
+  @@index([questionId]) // ✅ Added - useful for reverse lookup
   @@map("test_questions")
-}
-
-enum TestType {
-  FULL_MOCK
-  SECTIONAL
-  CHAPTER
-  TOPIC
-  PREVIOUS_YEAR
-  CUSTOM
-}
-
-enum AccessType {
-  FREE
-  PREMIUM
-}
-
-enum TestStatus {
-  DRAFT
-  PUBLISHED
-  SCHEDULED
-  ARCHIVED
 }
 
 // ==================== TEST ATTEMPT ====================
@@ -312,17 +345,16 @@ model TestAttempt {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
+  // ✅ Fixed: Added missing User relation
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   test Test @relation(fields: [testId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([testId])
+  @@index([status])                // ✅ Added
+  @@index([userId, testId])        // ✅ Added - check existing attempts
+  @@index([userId, status])        // ✅ Added - get active attempts per user
   @@map("test_attempts")
-}
-
-enum AttemptStatus {
-  IN_PROGRESS
-  SUBMITTED
-  TIMED_OUT
 }
 
 // ==================== PLATFORM SETTINGS ====================
@@ -335,5 +367,6 @@ model Setting {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([category]) // ✅ Added - fetch settings by category
   @@map("settings")
 }

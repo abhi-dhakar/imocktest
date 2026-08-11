@@ -1,8 +1,13 @@
 // components/Navbar.jsx
 import { db } from "@/lib/db";
+import { connection } from "next/server";
 import NavbarClient from "./NavbarClient";
 
 export default async function Navbar() {
+  // The navbar is shared by public pages, so wait for a real request before
+  // reading the database instead of freezing an empty build-time result.
+  await connection();
+
   let exams = [];
   try {
     exams = await db.exam.findMany({

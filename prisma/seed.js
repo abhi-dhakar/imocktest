@@ -1,316 +1,176 @@
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import pg from "pg";
 
-const adapter = new PrismaPg({
+import { exams } from "./seed/exams.js";
+import { curriculum } from "./seed/curriculum.js";
+import { slugify, chunk } from "./seed/utils.js";
+
+// ✅ Use a pool instead of a single connection
+const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
+  max: 5, // max 5 connections
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+  ssl: { rejectUnauthorized: false }, // needed for Neon/Supabase/Railway
 });
+
+const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
-const exams = [
-  // Engineering
-  {
-    name: "JEE Main",
-    slug: "jee-main",
-    category: "Engineering",
-    icon: "🔧",
-    description: "Joint Entrance Examination Main for engineering admissions",
-  },
-  {
-    name: "JEE Advanced",
-    slug: "jee-advanced",
-    category: "Engineering",
-    icon: "⚙️",
-    description: "For admission into IITs",
-  },
-  {
-    name: "BITSAT",
-    slug: "bitsat",
-    category: "Engineering",
-    icon: "🔬",
-    description: "BITS Pilani Admission Test",
-  },
-  {
-    name: "VITEEE",
-    slug: "viteee",
-    category: "Engineering",
-    icon: "🛠️",
-    description: "VIT Engineering Entrance Exam",
-  },
-  {
-    name: "WBJEE",
-    slug: "wbjee",
-    category: "Engineering",
-    icon: "📐",
-    description: "West Bengal Joint Entrance Examination",
-  },
-  {
-    name: "MHT CET",
-    slug: "mht-cet",
-    category: "Engineering",
-    icon: "📏",
-    description: "Maharashtra Common Entrance Test",
-  },
+const stats = { exams: 0, subjects: 0, chapters: 0, topics: 0, skipped: [] };
 
-  // Medical
-  {
-    name: "NEET UG",
-    slug: "neet-ug",
-    category: "Medical",
-    icon: "🩺",
-    description: "National Eligibility cum Entrance Test for MBBS/BDS",
-  },
-  {
-    name: "NEET PG",
-    slug: "neet-pg",
-    category: "Medical",
-    icon: "💊",
-    description: "NEET for Post Graduate medical admissions",
-  },
-  {
-    name: "AIIMS",
-    slug: "aiims",
-    category: "Medical",
-    icon: "🏥",
-    description: "All India Institute of Medical Sciences",
-  },
-  {
-    name: "JIPMER",
-    slug: "jipmer",
-    category: "Medical",
-    icon: "🧬",
-    description:
-      "Jawaharlal Institute of Postgraduate Medical Education & Research",
-  },
+// ✅ Retry wrapper for flaky connections
+async function withRetry(fn, retries = 3, delay = 1000) {
+  for (let i = 0; i < retries; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      const isLast = i === retries - 1;
+      if (isLast) throw err;
+      console.warn(`   ⚠️  Retrying (${i + 1}/${retries})...`);
+      await new Promise((r) => setTimeout(r, delay * (i + 1)));
+    }
+  }
+}
 
-  // Management
-  {
-    name: "CAT",
-    slug: "cat",
-    category: "Management",
-    icon: "📊",
-    description: "Common Admission Test for IIMs",
-  },
-  {
-    name: "XAT",
-    slug: "xat",
-    category: "Management",
-    icon: "📈",
-    description: "Xavier Aptitude Test",
-  },
-  {
-    name: "MAT",
-    slug: "mat",
-    category: "Management",
-    icon: "💼",
-    description: "Management Aptitude Test",
-  },
-  {
-    name: "SNAP",
-    slug: "snap",
-    category: "Management",
-    icon: "🎯",
-    description: "Symbiosis National Aptitude Test",
-  },
-  {
-    name: "CMAT",
-    slug: "cmat",
-    category: "Management",
-    icon: "📉",
-    description: "Common Management Admission Test",
-  },
-
-  // Government
-  {
-    name: "UPSC CSE",
-    slug: "upsc",
-    category: "Government",
-    icon: "🏛️",
-    description: "Union Public Service Commission - Civil Services",
-  },
-  {
-    name: "SSC CGL",
-    slug: "ssc-cgl",
-    category: "Government",
-    icon: "📋",
-    description: "Staff Selection Commission - Combined Graduate Level",
-  },
-  {
-    name: "SSC CHSL",
-    slug: "ssc-chsl",
-    category: "Government",
-    icon: "📑",
-    description: "Combined Higher Secondary Level Exam",
-  },
-  {
-    name: "SSC MTS",
-    slug: "ssc-mts",
-    category: "Government",
-    icon: "📄",
-    description: "Multi Tasking Staff Examination",
-  },
-  {
-    name: "Banking PO",
-    slug: "banking-po",
-    category: "Government",
-    icon: "🏦",
-    description: "Bank Probationary Officer Examinations",
-  },
-  {
-    name: "Banking Clerk",
-    slug: "banking-clerk",
-    category: "Government",
-    icon: "💰",
-    description: "Bank Clerk Examinations",
-  },
-
-  // Defence
-  {
-    name: "NDA",
-    slug: "nda",
-    category: "Defence",
-    icon: "🎖️",
-    description: "National Defence Academy Examination",
-  },
-  {
-    name: "CDS",
-    slug: "cds",
-    category: "Defence",
-    icon: "🪖",
-    description: "Combined Defence Services Examination",
-  },
-  {
-    name: "AFCAT",
-    slug: "afcat",
-    category: "Defence",
-    icon: "✈️",
-    description: "Air Force Common Admission Test",
-  },
-  {
-    name: "Indian Navy",
-    slug: "indian-navy",
-    category: "Defence",
-    icon: "⚓",
-    description: "Indian Navy Entrance Exams",
-  },
-
-  // Law
-  {
-    name: "CLAT",
-    slug: "clat",
-    category: "Law",
-    icon: "⚖️",
-    description: "Common Law Admission Test",
-  },
-  {
-    name: "AILET",
-    slug: "ailet",
-    category: "Law",
-    icon: "📜",
-    description: "All India Law Entrance Test",
-  },
-  {
-    name: "LSAT India",
-    slug: "lsat",
-    category: "Law",
-    icon: "🎓",
-    description: "Law School Admission Test",
-  },
-  {
-    name: "MH CET Law",
-    slug: "mh-cet-law",
-    category: "Law",
-    icon: "📚",
-    description: "Maharashtra Law Entrance Test",
-  },
-
-  // Railways
-  {
-    name: "RRB NTPC",
-    slug: "rrb-ntpc",
-    category: "Railways",
-    icon: "🚆",
-    description: "Non-Technical Popular Categories",
-  },
-  {
-    name: "RRB Group D",
-    slug: "rrb-group-d",
-    category: "Railways",
-    icon: "🚂",
-    description: "Railway Group D Recruitment",
-  },
-  {
-    name: "RRB ALP",
-    slug: "rrb-alp",
-    category: "Railways",
-    icon: "🚊",
-    description: "Assistant Loco Pilot",
-  },
-  {
-    name: "RRB JE",
-    slug: "rrb-je",
-    category: "Railways",
-    icon: "🚉",
-    description: "Junior Engineer",
-  },
-
-  // Others
-  {
-    name: "GATE",
-    slug: "gate",
-    category: "Others",
-    icon: "🎯",
-    description: "Graduate Aptitude Test in Engineering",
-  },
-  {
-    name: "CUET",
-    slug: "cuet",
-    category: "Others",
-    icon: "🎓",
-    description: "Common University Entrance Test",
-  },
-  {
-    name: "UGC NET",
-    slug: "ugc-net",
-    category: "Others",
-    icon: "👨‍🏫",
-    description: "University Grants Commission NET",
-  },
-  {
-    name: "CSIR NET",
-    slug: "csir-net",
-    category: "Others",
-    icon: "🔬",
-    description: "CSIR National Eligibility Test",
-  },
-  {
-    name: "CTET",
-    slug: "ctet",
-    category: "Others",
-    icon: "📖",
-    description: "Central Teacher Eligibility Test",
-  },
-];
-
-async function main() {
+/* ---------------- EXAMS ---------------- */
+async function seedExams() {
   console.log("🌱 Seeding exams...");
 
   for (const exam of exams) {
-    await prisma.exam.upsert({
-      where: { slug: exam.slug },
-      update: exam,
-      create: exam,
-    });
+    await withRetry(() =>
+      prisma.exam.upsert({
+        where: { slug: exam.slug },
+        update: exam,
+        create: exam,
+      }),
+    );
+    stats.exams++;
   }
 
-  console.log(`✅ Seeded ${exams.length} exams`);
+  console.log(`   ✅ ${stats.exams} exams`);
+}
+
+/* ---------------- TOPICS ---------------- */
+async function seedTopics(chapterId, topics) {
+  const list = topics?.length ? topics : ["General"];
+
+  const rows = list.map((name) => ({
+    name,
+    slug: slugify(name),
+    chapterId,
+  }));
+
+  const unique = [...new Map(rows.map((r) => [r.slug, r])).values()];
+
+  for (const batch of chunk(unique, 100)) {
+    // ✅ reduced batch size from 500 → 100
+    await withRetry(() =>
+      prisma.topic.createMany({
+        data: batch,
+        skipDuplicates: true,
+      }),
+    );
+    stats.topics += batch.length;
+  }
+}
+
+/* ---------------- CHAPTERS ---------------- */
+async function seedChapters(subjectId, chapters) {
+  for (const chapter of chapters) {
+    const slug = slugify(chapter.name);
+
+    const row = await withRetry(() =>
+      prisma.chapter.upsert({
+        where: { subjectId_slug: { subjectId, slug } },
+        update: { name: chapter.name },
+        create: { name: chapter.name, slug, subjectId },
+        select: { id: true },
+      }),
+    );
+    stats.chapters++;
+
+    await seedTopics(row.id, chapter.topics);
+
+    // ✅ small pause between chapters to avoid overwhelming the connection
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+/* ---------------- SUBJECTS ---------------- */
+async function seedCurriculum() {
+  console.log("🌱 Seeding subjects, chapters & topics...");
+
+  const examRows = await prisma.exam.findMany({
+    select: { id: true, slug: true },
+  });
+  const examMap = new Map(examRows.map((e) => [e.slug, e.id]));
+
+  for (const [examSlug, subjects] of Object.entries(curriculum)) {
+    const examId = examMap.get(examSlug);
+
+    if (!examId) {
+      stats.skipped.push(examSlug);
+      continue;
+    }
+
+    for (const subject of subjects) {
+      const slug = slugify(subject.name);
+
+      const row = await withRetry(() =>
+        prisma.subject.upsert({
+          where: { examId_slug: { examId, slug } },
+          update: { name: subject.name },
+          create: { name: subject.name, slug, examId },
+          select: { id: true },
+        }),
+      );
+      stats.subjects++;
+
+      await seedChapters(row.id, subject.chapters ?? []);
+    }
+
+    process.stdout.write(`   ✔ ${examSlug}\n`);
+
+    // ✅ pause between exams
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+/* ---------------- MAIN ---------------- */
+async function main() {
+  const started = Date.now();
+
+  // ✅ verify connection before starting
+  await pool.query("SELECT 1");
+  console.log("✅ Database connected\n");
+
+  await seedExams();
+  await seedCurriculum();
+
+  console.log("\n📊 Summary");
+  console.table({
+    Exams: stats.exams,
+    Subjects: stats.subjects,
+    Chapters: stats.chapters,
+    "Topics (new)": stats.topics,
+  });
+
+  if (stats.skipped.length) {
+    console.warn(`⚠️  No matching exam for slugs: ${stats.skipped.join(", ")}`);
+  }
+
+  console.log(`\n✅ Done in ${((Date.now() - started) / 1000).toFixed(2)}s`);
 }
 
 main()
   .catch((e) => {
-    console.error(e);
+    console.error("❌ Seed failed:", e);
     process.exit(1);
   })
   .finally(async () => {
     await prisma.$disconnect();
+    await pool.end(); // ✅ always close the pool
   });
