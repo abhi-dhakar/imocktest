@@ -170,11 +170,24 @@ const faqs = [
 ];
 
 export default async function Home() {
-  const exams = await db.exam.findMany({
-    where: { isActive: true },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, icon: true },
-  });
+  let exams = [];
+  try {
+    exams = await db.exam.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, icon: true },
+    });
+  } catch (err) {
+    // During static builds the database may be unreachable (no DATABASE_URL).
+    // Fall back to an empty list to avoid build-time crashes. Set a proper
+    // DATABASE_URL in Vercel env or use Prisma Data Proxy for builds.
+    // eslint-disable-next-line no-console
+    console.error(
+      "Home: failed to load exams (DB unreachable)",
+      err?.message || err,
+    );
+    exams = [];
+  }
   return (
     <>
       {/* ==================== HERO SECTION ==================== */}
