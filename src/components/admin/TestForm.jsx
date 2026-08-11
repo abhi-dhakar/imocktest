@@ -194,7 +194,7 @@ export default function TestForm({ test, exams }) {
                 <option value="">No level (independent)</option>
                 {levels.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.badge} Level {l.number} - {l.name}
+                 Level {l.number} - {l.name}
                   </option>
                 ))}
               </select>
@@ -228,7 +228,11 @@ export default function TestForm({ test, exams }) {
                       : "border-gray-200 dark:border-slate-800 hover:border-primary/50"
                   }`}
                 >
-                  <div className="text-lg">{t.icon}</div>
+                  {/* <img
+                    src={t.icon}
+                    alt={t.label}
+                    className="w-6 h-6 mb-1.5"
+                  /> */}
                   <div className="font-semibold text-sm">{t.label}</div>
                   <div className="text-xs text-gray-500 mt-0.5">
                     {t.description}

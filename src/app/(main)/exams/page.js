@@ -53,7 +53,7 @@ export default async function ExamsPage({ searchParams }) {
     "Civil Services": "🏛️",
     Banking: "🏦",
     SSC: "📋",
-    Defence: "🎖️",
+    Defence: "🪖",
     State: "🗺️",
     University: "🎓",
     Other: "📝",

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import CloudinaryImage from "../CloudinaryImage";
 
 const categoryOrder = [
   "Engineering",
@@ -178,7 +179,15 @@ export default function OnboardingClient({ examCategories }) {
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <div className="text-3xl">{exam.icon}</div>
+                    <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden">
+                      <CloudinaryImage
+                        src={exam.icon}
+                        type="exam"
+                        width={28}
+                        height={28}
+                        alt={exam.name}
+                      />
+                    </div>
                     <div className="flex-1 min-w-0">
                       <div className="font-bold text-base mb-1">
                         {exam.name}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import CloudinaryImage from "../CloudinaryImage";
 
 export default function UserDetailsClient({ user }) {
   const router = useRouter();
@@ -154,7 +155,15 @@ export default function UserDetailsClient({ user }) {
               <dd className="mt-0.5">
                 {user.targetExam ? (
                   <>
-                    {user.targetExam.icon} {user.targetExam.name}
+                    <CloudinaryImage
+                      src={user.targetExam.icon}
+                      alt={user.targetExam.name}
+                      width={20}
+                      height={20}
+                      type="exam"
+                      className="inline-block mr-1"
+                    />
+                    {user.targetExam.name}
                   </>
                 ) : (
                   <span className="text-gray-400 italic">Not selected</span>

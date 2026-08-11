@@ -23,20 +23,21 @@ export default function TestsPageClient({
           <h1 className="font-heading text-2xl sm:text-3xl font-extrabold">
             Mock Tests
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Preparing for{" "}
-            <span className="font-semibold">
-              <CloudinaryImage
-                src={user.targetExam.icon}
-                alt={user.targetExam.name}
-                width={20}  
-              height={20}
-                type="exam"
-                className="inline-block mr-1"
-              />
-               {user.targetExam.name}
-            </span>
-          </p>
+
+          <span className="font-semibold inline-flex items-center gap-1.5">
+            <p className="text-sm text-gray-500 dark:text-gray-400 ] mt-0">
+              Preparing for{" "}
+            </p>
+            <CloudinaryImage
+              src={user.targetExam.icon}
+              type="exam"
+              width={18}
+              height={18}
+              alt={user.targetExam.name}
+              fallbackClassName="text-sm"
+            />
+            {user.targetExam.name}
+          </span>
         </div>
 
         <div className="w-full sm:w-auto">

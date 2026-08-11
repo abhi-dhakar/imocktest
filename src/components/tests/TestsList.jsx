@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { TEST_TYPES } from "@/lib/constants";
+import CloudinaryImage from "../CloudinaryImage";
 
 export default function TestsList({
   levels,
@@ -605,12 +606,23 @@ function FullMockSection({
               }`}
             >
               <div
-                className={`text-3xl h-14 w-14 rounded-2xl flex items-center justify-center flex-shrink-0 ${
+                className={`h-14 w-14 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden ${
                   isLocked ? "bg-gray-100 dark:bg-slate-800" : "bg-primary/10"
                 }`}
               >
-                {isLocked ? "🔒" : level.badge || "🏆"}
+                {isLocked ? (
+                  <span className="text-3xl">🔒</span>
+                ) : (
+                  <CloudinaryImage
+                    src={level.badge}
+                    type="exam"
+                    width={46}
+                    height={46}
+                    alt={level.name}
+                  />
+                )}
               </div>
+
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-heading text-lg font-bold">

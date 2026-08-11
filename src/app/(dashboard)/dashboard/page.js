@@ -120,7 +120,7 @@ export default async function DashboardPage() {
         </div>
         <div className="relative z-10">
           <p className="text-blue-100 text-sm font-semibold mb-1">
-            Welcome back 👋
+            Welcome back
           </p>
           <h1 className="font-heading text-2xl sm:text-3xl font-extrabold">
             {user.name}
@@ -145,7 +145,7 @@ export default async function DashboardPage() {
             <MiniStat label="Tests Attempted" value={uniqueTestsAttempted} />
             <MiniStat label="Avg Score" value={`${avgScore}%`} />
             <MiniStat label="Best Score" value={`${bestScore}%`} />
-            <MiniStat label="Day Streak" value={`🔥 ${streak}`} />
+            <MiniStat label="Day Streak" value={`${streak}`} />
           </div>
         </div>
       </div>
@@ -330,7 +330,16 @@ export default async function DashboardPage() {
                     <div key={level.id}>
                       <div className="flex items-center justify-between mb-1.5">
                         <div className="flex items-center gap-2">
-                          <span>{level.badge || "🏆"}</span>
+                        
+                        <CloudinaryImage
+                            src={level.badge}
+                            alt={level.name}
+                            width={30}
+                            height={30}
+                            type="level"
+                            className="h-6 w-6 object-cover"
+                          />
+  
                           <span className="text-sm font-semibold">
                             {level.name}
                           </span>
@@ -470,7 +479,7 @@ function StatCard({ icon, label, value, sub, color }) {
         className={`h-10 w-10 rounded-xl flex items-center justify-center text-xl mb-3 ${colors[color]}`}
       >
         {icon ? (
-          <img src={icon} alt={label} className="h-full w-full object-cover" />
+          <img src={icon} alt={label} className="h-8 w-8 object-cover" />
         ) : (
           "📝"
         )}
@@ -492,7 +501,7 @@ function QuickAction({ href, icon, label, color }) {
     >
       <span className="text-2xl">
         {icon ? (
-          <img src={icon} alt={label} className="h-10 w-10 object-cover" />
+          <img src={icon} alt={label} className="h-8 w-8 object-cover" />
         ) : (
           "📝"
         )}

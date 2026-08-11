@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getCurrentUserWithExam } from "@/lib/session";
 import { TEST_TYPES } from "@/lib/constants";
 import TestInstructionsClient from "@/components/tests/TestInstructionsClient";
+import CloudinaryImage from "@/components/CloudinaryImage";
 
 export default async function TestInstructionsPage({ params }) {
   const { id } = await params;
@@ -70,21 +71,46 @@ export default async function TestInstructionsPage({ params }) {
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-2">
-              <span className="text-xs font-semibold bg-white/20 px-2 py-0.5 rounded-full">
-                {test.exam.icon} {test.exam.name}
+              <span className="text-xs font-semibold bg-white/20 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                <CloudinaryImage
+                  src={test.exam.icon}
+                  type="exam"
+                  width={14}
+                  height={14}
+                  alt={test.exam.name}
+                  fallbackClassName="text-xs"
+                />
+                {test.exam.name}
               </span>
+
               {test.level && (
-                <span className="text-xs font-semibold bg-white/20 px-2 py-0.5 rounded-full">
-                  {test.level.badge} Level {test.level.number}
+                <span className="text-xs font-semibold bg-white/20 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                  <CloudinaryImage
+                    src={test.level.badge}
+                    type="exam"
+                    width={14}
+                    height={14}
+                    alt={test.level.name}
+                    fallbackClassName="text-xs"
+                  />
+                  Level {test.level.number}
                 </span>
               )}
-              <span className="text-xs font-semibold bg-white/20 px-2 py-0.5 rounded-full">
-                {testType?.icon} {testType?.label}
+
+              <span className="text-xs font-semibold bg-white/20 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                <img
+                  src={testType?.icon}
+                  alt={testType?.label}
+                  className="h-4 w-4"
+                />
+                {testType?.label}
               </span>
             </div>
+
             <h1 className="font-heading text-2xl sm:text-3xl font-extrabold">
               {test.title}
             </h1>
+
             {test.description && (
               <p className="text-blue-100 mt-2">{test.description}</p>
             )}
@@ -99,16 +125,19 @@ export default async function TestInstructionsPage({ params }) {
               {test.duration} min
             </div>
           </div>
+
           <div className="bg-white/10 rounded-xl p-3 text-center">
             <div className="text-xs text-blue-100">Questions</div>
             <div className="text-xl font-extrabold mt-1">
               {test._count.testQuestions}
             </div>
           </div>
+
           <div className="bg-white/10 rounded-xl p-3 text-center">
             <div className="text-xs text-blue-100">Total Marks</div>
             <div className="text-xl font-extrabold mt-1">{test.totalMarks}</div>
           </div>
+
           <div className="bg-white/10 rounded-xl p-3 text-center">
             <div className="text-xs text-blue-100">Language</div>
             <div className="text-xl font-extrabold mt-1">{test.language}</div>

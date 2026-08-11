@@ -174,7 +174,11 @@ export default function TestsTable({ tests, exams }) {
       {/* Tests */}
       {tests.length === 0 ? (
         <div className="p-16 text-center">
-          <div className="text-4xl mb-3">📝</div>
+          <img 
+            src="/staticIcons/test.webp"
+            alt="No tests"
+            className="mx-auto mb-4 w-24 h-24 opacity-50"
+          />
           <h3 className="font-bold text-lg mb-2">
             {hasFilters ? "No tests match filters" : "No tests yet"}
           </h3>
@@ -204,7 +208,14 @@ export default function TestsTable({ tests, exams }) {
                 <div className="flex items-start gap-4">
                   {/* Icon */}
                   <div className="text-2xl flex-shrink-0 mt-1">
-                    {testType?.icon || "📝"}
+                    <CloudinaryImage
+                      src={testType?.icon}
+                      alt={testType?.label}
+                      width={40}
+                      height={40}
+                      type="exam"
+                      className="rounded-md"
+                    />
                   </div>
 
                   {/* Content */}
@@ -228,7 +239,15 @@ export default function TestsTable({ tests, exams }) {
                       )}
                       {test.level && (
                         <span className="text-xs font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">
-                          {test.level.badge} Level {test.level.number}
+                          <CloudinaryImage
+                            src={test.level.badge}
+                            alt={`Level ${test.level.number}`}
+                            width={20}
+                            height={20}
+                            type="level"
+                            className="inline-block mr-1"
+                          />
+                          Level {test.level.number}
                         </span>
                       )}
                     </div>

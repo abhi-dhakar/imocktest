@@ -11,7 +11,11 @@ export default async function AnalyticsPage() {
     return (
       <div className="max-w-5xl mx-auto">
         <div className="bg-white dark:bg-slate-900 border-2 border-dashed border-gray-200 dark:border-slate-800 rounded-2xl p-12 text-center">
-          <div className="text-5xl mb-4">📊</div>
+        <img
+            src="/staticIcons/analytics.webp"
+            alt="No exam selected"
+            className="mx-auto mb-4 w-20 h-20 object-cover"
+          />
           <h1 className="font-heading text-2xl font-extrabold mb-2">
             No exam selected
           </h1>
@@ -57,7 +61,11 @@ export default async function AnalyticsPage() {
           </p>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-12 text-center">
-          <div className="text-5xl mb-4">📊</div>
+         <img
+            src="/staticIcons/analytics.webp"
+            alt="No data yet"
+            className="mx-auto mb-4 w-20 h-20 object-cover"
+          />
           <h2 className="font-heading text-xl font-bold mb-2">No data yet</h2>
           <p className="text-gray-500 text-sm mb-6">
             Attempt some tests to see your analytics here.
@@ -150,7 +158,13 @@ export default async function AnalyticsPage() {
               : "bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900"
           }`}
         >
-          <div className="text-3xl">{improvement >= 0 ? "📈" : "📉"}</div>
+          <div className="text-3xl">
+            <img
+              src={improvement >= 0 ? "/staticIcons/improve.webp" : "/staticIcons/dicrement.webp"}
+              alt={improvement >= 0 ? "Improvement up" : "Improvement down"}
+              className="w-10 h-10"
+            />
+          </div>
           <div>
             <div
               className={`font-bold ${
@@ -178,25 +192,25 @@ export default async function AnalyticsPage() {
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <AnalyticsCard
-          icon="🎯"
+          icon="/staticIcons/average-score.webp"
           label="Avg Score"
           value={`${avgScore}%`}
           color="blue"
         />
         <AnalyticsCard
-          icon="🏆"
+          icon="/staticIcons/best-score.webp"
           label="Best Score"
           value={`${bestScore}%`}
           color="green"
         />
         <AnalyticsCard
-          icon="✅"
+          icon="/staticIcons/accuracy.webp"
           label="Accuracy"
           value={`${accuracy}%`}
           color="purple"
         />
         <AnalyticsCard
-          icon="⏱️"
+          icon="/staticIcons/time-spend.webp"
           label="Time Spent"
           value={`${totalTimeMins}m`}
           color="orange"
@@ -353,9 +367,9 @@ function AnalyticsCard({ icon, label, value, color }) {
   return (
     <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5">
       <div
-        className={`h-10 w-10 rounded-xl flex items-center justify-center text-xl mb-3 ${colors[color]}`}
+        className={`h-10 w-10 rounded-xl flex items-center justify-center text-xl mb-3`}
       >
-        {icon}
+        <img src={icon} alt={label} className="w-10 h-10" />
       </div>
       <div className="text-2xl font-extrabold">{value}</div>
       <div className="text-sm text-gray-500 mt-0.5">{label}</div>

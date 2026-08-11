@@ -6,37 +6,37 @@ import { db } from "@/lib/db";
 
 const features = [
   {
-    icon: "⏱️",
+    icon: "/staticIcons/time-spend.webp",
     title: "Real Exam Timer",
     description:
       "Server-synced countdown timer that mirrors the exact pressure of your real exam day.",
   },
   {
-    icon: "🛡️",
+    icon: "/staticIcons/safty.webp",
     title: "Anti-Cheat System",
     description:
       "Fullscreen lock, tab-switch detection, and randomized questions ensure fair testing.",
   },
   {
-    icon: "🤖",
+    icon: "/staticIcons/ai.webp",
     title: "AI Analytics",
     description:
       "Know your weak chapters, get rank predictions, and receive a personalized study plan.",
   },
   {
-    icon: "📊",
+    icon: "/staticIcons/analytics.webp",
     title: "Deep Performance Insights",
     description:
       "Subject-wise, topic-wise, and difficulty-wise analysis after every single test.",
   },
   {
-    icon: "🏆",
+    icon: "/staticIcons/leaderboard.webp",
     title: "Live Leaderboards",
     description:
       "Compete with students across India. See your national, state, and city rank instantly.",
   },
   {
-    icon: "🔄",
+    icon: "/staticIcons/revision.webp",
     title: "Smart Revision",
     description:
       "AI identifies your mistakes and builds a personalized revision plan to fix weak areas.",
@@ -305,7 +305,11 @@ export default async function Home() {
               key={feature.title}
               className="group p-6 rounded-2xl border border-border dark:border-border-dark bg-card dark:bg-card-dark hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300"
             >
-              <div className="text-3xl mb-4">{feature.icon}</div>
+              <img
+                src={feature.icon}
+                alt={feature.title}
+                className="w-12 h-12 mb-4"
+              />
               <h3 className="text-lg font-bold mb-2">{feature.title}</h3>
               <p className="text-sm text-muted dark:text-muted-dark leading-relaxed">
                 {feature.description}
@@ -573,7 +577,7 @@ export default async function Home() {
                 href="/signup"
                 className="w-full sm:w-auto bg-white text-primary font-bold px-8 py-4 rounded-xl text-lg hover:bg-blue-50 transition-all shadow-lg"
               >
-                Take a Free Mock Test
+                Take Free Mock Test
               </Link>
               <Link
                 href="/exams"

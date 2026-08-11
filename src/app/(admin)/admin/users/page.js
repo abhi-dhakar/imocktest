@@ -69,31 +69,31 @@ export default async function AdminUsersPage({ searchParams }) {
         <StatCard
           label="Total Users"
           value={totalUsers}
-          icon="👥"
+          icon="/staticIcons/users.webp"
           color="from-blue-500 to-blue-700"
         />
         <StatCard
           label="Premium"
           value={premiumUsers}
-          icon="⭐"
+          icon="/staticIcons/premium-users.webp"
           color="from-purple-500 to-purple-700"
         />
         <StatCard
           label="Verified"
           value={verifiedUsers}
-          icon="✓"
+          icon="/staticIcons/verified-user.webp"
           color="from-green-500 to-green-700"
         />
         <StatCard
           label="Admins"
           value={adminUsers}
-          icon="🛡"
+          icon="/staticIcons/verified-user.webp"
           color="from-orange-500 to-orange-700"
         />
         <StatCard
           label="Banned"
           value={bannedUsers}
-          icon="🚫"
+          icon="/staticIcons/ban-user.webp"
           color="from-red-500 to-red-700"
         />
       </div>
@@ -109,7 +109,7 @@ function StatCard({ label, value, icon, color }) {
     <div
       className={`relative overflow-hidden bg-gradient-to-br ${color} rounded-2xl p-4 text-white`}
     >
-      <div className="text-xl mb-1">{icon}</div>
+      <img src={icon} alt={label} className="absolute top-2 right-2 w-10 h-10 opacity-30" />
       <div className="text-2xl font-extrabold">{value.toLocaleString()}</div>
       <div className="text-xs text-white/80 mt-0.5">{label}</div>
     </div>

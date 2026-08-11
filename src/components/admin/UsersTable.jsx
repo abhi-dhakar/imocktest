@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import CloudinaryImage from "../CloudinaryImage";
 
 const ROLES = [
   { value: "STUDENT", label: "Student", color: "gray" },
@@ -11,10 +12,10 @@ const ROLES = [
 ];
 
 const STATUS_FILTERS = [
-  { value: "premium", label: "⭐ Premium" },
+  { value: "premium", label: "Premium" },
   { value: "free", label: "Free" },
-  { value: "banned", label: "🚫 Banned" },
-  { value: "verified", label: "✓ Verified" },
+  { value: "banned", label: "Banned" },
+  { value: "verified", label: "Verified" },
   { value: "unverified", label: "Unverified" },
 ];
 
@@ -464,7 +465,16 @@ function UserRow({
       <td className="px-4 py-3">
         {user.targetExam ? (
           <div className="text-xs">
-            <span>{user.targetExam.icon}</span> {user.targetExam.name}
+            <span>
+              <CloudinaryImage
+                src={user.targetExam.icon}
+                alt={user.targetExam.name}
+                width={20}
+                height={20}
+                type="exam"
+                className="inline-block mr-1"
+              />
+              </span> {user.targetExam.name}
           </div>
         ) : (
           <span className="text-xs text-gray-400 italic">Not selected</span>

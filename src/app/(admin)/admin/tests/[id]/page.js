@@ -3,6 +3,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import TestQuestionsManager from "@/components/admin/TestQuestionsManager";
 import { getTestStatusClass, TEST_TYPES } from "@/lib/constants";
+import CloudinaryImage from "@/components/CloudinaryImage";
 
 export default async function TestDetailPage({ params }) {
   const { id } = await params;
@@ -62,7 +63,15 @@ export default async function TestDetailPage({ params }) {
               )}
               {test.level && (
                 <span className="text-xs font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">
-                  {test.level.badge} Level {test.level.number}
+                  <CloudinaryImage
+                    src={test.level.badge}
+                    alt={`Level ${test.level.number}`}
+                    width={20}
+                    height={20}
+                    type="level"
+                    className="inline-block mr-1"
+                  />
+                  Level {test.level.number}
                 </span>
               )}
             </div>
@@ -88,10 +97,10 @@ export default async function TestDetailPage({ params }) {
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <InfoCard label="Exam" value={test.exam.name} icon={test.exam.icon} />
         <InfoCard label="Type" value={testType?.label} icon={testType?.icon} />
-        <InfoCard label="Duration" value={`${test.duration} min`} icon="⏱" />
-        <InfoCard label="Questions" value={test.totalQuestions} icon="❓" />
-        <InfoCard label="Marks" value={test.totalMarks} icon="🎯" />
-        <InfoCard label="Attempts" value={test._count.testAttempts} icon="👥" />
+        <InfoCard label="Duration" value={`${test.duration} min`} icon="/staticIcons/time-spend.webp" />
+        <InfoCard label="Questions" value={test.totalQuestions} icon="/staticIcons/question.webp" />
+        <InfoCard label="Marks" value={test.totalMarks} icon="/staticIcons/best-score.webp" />
+        <InfoCard label="Attempts" value={test._count.testAttempts} icon="/staticIcons/users.webp" />
       </div>
 
       {/* Questions Manager */}
@@ -105,7 +114,17 @@ function InfoCard({ label, value, icon }) {
     <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-4">
       <div className="text-xs text-gray-500">{label}</div>
       <div className="font-bold text-sm mt-1">
-        {icon} {value}
+        <div className="flex items-center gap-1">
+          <CloudinaryImage
+            src={icon}
+            alt={label}
+            width={20}
+            height={20}
+            type="icon"
+            className="inline-block mr-1"
+          />
+          {value}
+        </div>
       </div>
     </div>
   );

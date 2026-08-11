@@ -9,6 +9,7 @@ import {
   getDifficultyClass,
   getTypeIcon,
 } from "@/lib/constants";
+import CloudinaryImage from "../CloudinaryImage";
 
 export default function QuestionsTable({
   questions,
@@ -122,7 +123,15 @@ export default function QuestionsTable({
             <option value="">All Exams</option>
             {exams.map((e) => (
               <option key={e.id} value={e.id}>
-                {e.icon} {e.name}
+                {/* <CloudinaryImage
+                  src={e.icon}
+                  alt={e.name}
+                  width={18}
+                  height={18}
+                  type="exam"
+                  className="inline-block mr-1"
+                /> */}
+                {e.name}
               </option>
             ))}
           </select>
@@ -231,7 +240,14 @@ export default function QuestionsTable({
                     </span>
                     <span className="text-gray-400">•</span>
                     <span className="text-gray-500 truncate">
-                      {q.topic.chapter.subject.exam.icon}{" "}
+                      <CloudinaryImage
+                        src={q.topic.chapter.subject.exam.icon}
+                        alt={q.topic.chapter.subject.exam.name}
+                        width={18}
+                        height={18}
+                        type="exam"
+                        className="inline-block mr-1"
+                      />
                       {q.topic.chapter.subject.exam.name} ›{" "}
                       {q.topic.chapter.subject.name} › {q.topic.chapter.name} ›{" "}
                       {q.topic.name}

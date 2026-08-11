@@ -39,45 +39,45 @@ export default async function AdminDashboard() {
     {
       label: "Total Users",
       value: stats.totalUsers.toLocaleString(),
-      icon: "👥",
+      icon: "/staticIcons/users.webp",
       color: "from-blue-500 to-blue-700",
       href: "/admin/users",
     },
     {
       label: "Premium Users",
       value: stats.premiumUsers.toLocaleString(),
-      icon: "⚡",
+      icon: "/staticIcons/premium-users.webp",
       color: "from-purple-500 to-purple-700",
       href: "/admin/users?filter=premium",
     },
     {
       label: "Total Exams",
       value: stats.totalExams,
-      icon: "📚",
+      icon: "/staticIcons/exam.webp",
       color: "from-green-500 to-green-700",
       href: "/admin/exams",
     },
     {
       label: "Questions",
       value: stats.totalQuestions.toLocaleString(),
-      icon: "❓",
+      icon: "/staticIcons/question.webp",
       color: "from-orange-500 to-orange-700",
       href: "/admin/questions",
     },
     {
       label: "Mock Tests",
       value: stats.totalTests,
-      icon: "📝",
+      icon: "/staticIcons/test.webp",
       color: "from-teal-500 to-teal-700",
       href: "/admin/tests",
     },
   ];
 
   const quickActions = [
-    { label: "Create Question", href: "/admin/questions/new", icon: "❓" },
-    { label: "Create Test", href: "/admin/tests/new", icon: "📝" },
-    { label: "Add Exam", href: "/admin/exams/new", icon: "📚" },
-    { label: "View Users", href: "/admin/users", icon: "👥" },
+    { label: "Create Question", href: "/admin/questions/new", icon: "/staticIcons/question.webp" },
+    { label: "Create Test", href: "/admin/tests/new", icon: "/staticIcons/test.webp" },
+    { label: "Add Exam", href: "/admin/exams/new", icon: "/staticIcons/exam.webp" },
+    { label: "View Users", href: "/admin/users", icon: "/staticIcons/users.webp" },
   ];
 
   return (
@@ -100,7 +100,7 @@ export default async function AdminDashboard() {
             href={card.href}
             className={`relative overflow-hidden bg-gradient-to-br ${card.color} rounded-2xl p-5 text-white hover:shadow-xl hover:-translate-y-0.5 transition-all`}
           >
-            <div className="text-2xl mb-2">{card.icon}</div>
+           <img src={card.icon} alt={card.label} className="absolute top-2 right-2 w-10 h-10 opacity-30" />
             <div className="text-2xl font-extrabold">{card.value}</div>
             <div className="text-sm text-white/80 mt-1">{card.label}</div>
           </Link>
@@ -117,7 +117,7 @@ export default async function AdminDashboard() {
               href={action.href}
               className="p-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl hover:border-primary hover:shadow-md transition-all text-center"
             >
-              <div className="text-2xl mb-2">{action.icon}</div>
+              <img src={action.icon} alt={action.label} className="mx-auto mb-2 w-8 h-8" />
               <div className="font-semibold text-sm">{action.label}</div>
             </Link>
           ))}
