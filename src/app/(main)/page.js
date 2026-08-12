@@ -4,6 +4,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import CloudinaryImage from "@/components/CloudinaryImage";
 import { db } from "@/lib/db";
+import HomeExamCardClient from "@/components/HomeExamCardClient";
 
 const features = [
   {
@@ -351,27 +352,7 @@ export default async function Home() {
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             {exams.map((exam) => (
-              <Link
-                key={exam.id}
-                href={`/exams/${exam.name.toLowerCase().replace(/\s+/g, "-")}`}
-                className="group flex flex-col items-center p-6 rounded-2xl border border-border dark:border-border-dark hover:border-primary/30 hover:shadow-lg transition-all duration-300 bg-surface dark:bg-surface-dark"
-              >
-                <div className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-lg mb-3">
-                  <CloudinaryImage
-                    src={exam.icon}
-                    alt={exam.name}
-                    width={44}
-                    height={44}
-                    type="exam"
-                    className="rounded-md"
-                  />
-                </div>
-                <div className="font-bold text-sm">{exam.name}</div>
-                <div className="text-xs text-muted dark:text-muted-dark mt-1">
-                  {/* students count unavailable here; show placeholder */}
-                  Popular
-                </div>
-              </Link>
+              <HomeExamCardClient key={exam.id} exam={exam} />
             ))}
           </div>
 
@@ -487,11 +468,10 @@ export default async function Home() {
           {pricingPlans.map((plan) => (
             <div
               key={plan.name}
-              className={`relative p-8 rounded-2xl border ${
-                plan.highlighted
+              className={`relative p-8 rounded-2xl border ${plan.highlighted
                   ? "border-primary shadow-xl shadow-primary/10 scale-105"
                   : "border-border dark:border-border-dark"
-              } bg-surface dark:bg-card-dark`}
+                } bg-surface dark:bg-card-dark`}
             >
               {plan.highlighted && (
                 <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-primary text-white text-xs font-bold px-4 py-1 rounded-full">
@@ -534,11 +514,10 @@ export default async function Home() {
 
               <Link
                 href="/signup"
-                className={`mt-8 block text-center font-semibold py-3 rounded-xl transition-all ${
-                  plan.highlighted
+                className={`mt-8 block text-center font-semibold py-3 rounded-xl transition-all ${plan.highlighted
                     ? "bg-primary hover:bg-primary-hover text-white shadow-lg shadow-primary/20"
                     : "bg-card dark:bg-surface-dark border border-border dark:border-border-dark hover:border-primary/30"
-                }`}
+                  }`}
               >
                 {plan.cta}
               </Link>

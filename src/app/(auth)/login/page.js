@@ -13,34 +13,34 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
- const handleEmailLogin = async (e) => {
-   e.preventDefault();
-   setError("");
-   setLoading(true);
+  const handleEmailLogin = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
 
-   const { error } = await authClient.signIn.email({
-     email,
-     password,
-   });
+    const { error } = await authClient.signIn.email({
+      email,
+      password,
+    });
 
-   setLoading(false);
+    setLoading(false);
 
-   if (error) {
-     // If email not verified, redirect to verify page
-     if (
-       error.status === 403 ||
-       error.message?.toLowerCase().includes("verif")
-     ) {
-       router.push(`/verify-email?email=${encodeURIComponent(email)}`);
-       return;
-     }
-     setError(error.message || "Invalid email or password");
-     return;
-   }
+    if (error) {
+      // If email not verified, redirect to verify page
+      if (
+        error.status === 403 ||
+        error.message?.toLowerCase().includes("verif")
+      ) {
+        router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+        return;
+      }
+      setError(error.message || "Invalid email or password");
+      return;
+    }
 
-   router.push("/dashboard");
-   router.refresh();
- };
+    router.push("/dashboard");
+    router.refresh();
+  };
 
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
@@ -51,15 +51,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-primary/10 dark:bg-primary/10 flex items-start justify-center px-4 pt-16 pb-8">
       <div className="w-full max-w-md">
-        {/* Logo */}
-        <Link href="/" className="flex items-center justify-center gap-1 mb-8">
-          <span className="font-heading text-3xl font-black text-primary">
-            i
-          </span>
-          <span className="font-heading text-2xl font-extrabold">MockTest</span>
-        </Link>
 
         {/* Card */}
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8 shadow-xl">

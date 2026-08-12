@@ -14,33 +14,33 @@ export default function SignupPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
- const handleEmailSignup = async (e) => {
-   e.preventDefault();
-   setError("");
+  const handleEmailSignup = async (e) => {
+    e.preventDefault();
+    setError("");
 
-   if (password.length < 8) {
-     setError("Password must be at least 8 characters");
-     return;
-   }
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters");
+      return;
+    }
 
-   setLoading(true);
+    setLoading(true);
 
-   const { error } = await authClient.signUp.email({
-     name,
-     email,
-     password,
-   });
+    const { error } = await authClient.signUp.email({
+      name,
+      email,
+      password,
+    });
 
-   setLoading(false);
+    setLoading(false);
 
-   if (error) {
-     setError(error.message || "Something went wrong");
-     return;
-   }
+    if (error) {
+      setError(error.message || "Something went wrong");
+      return;
+    }
 
-   // Redirect to check email page
-   router.push(`/verify-email?email=${encodeURIComponent(email)}`);
- };
+    // Redirect to check email page
+    router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+  };
 
   const handleGoogleSignup = async () => {
     setGoogleLoading(true);
@@ -51,15 +51,8 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-primary/10 dark:bg-primary/10 flex items-start justify-center px-4 pt-16 pb-8">
       <div className="w-full max-w-md">
-        {/* Logo */}
-        <Link href="/" className="flex items-center justify-center gap-1 mb-8">
-          <span className="font-heading text-3xl font-black text-primary">
-            i
-          </span>
-          <span className="font-heading text-2xl font-extrabold">MockTest</span>
-        </Link>
 
         {/* Card */}
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8 shadow-xl">

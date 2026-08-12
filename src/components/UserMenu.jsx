@@ -66,7 +66,7 @@ export default function UserMenu() {
     <div className="relative" ref={menuRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 p-1 pr-3 transition-colors cursor-pointer"
+        className="flex items-center gap-2 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 hover:dark:bg-slate-700 p-1 pr-3 transition-colors cursor-pointer"
       >
         {user.image ? (
           <img

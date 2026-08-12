@@ -3,9 +3,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import ThemeToggle from "./ThemeToggle";
 import { useSession } from "@/lib/auth-client";
+import NavbarSearch from "./NavbarSearch";
 
 const examCategories = [
   {
@@ -88,11 +89,22 @@ const examCategories = [
   },
 ];
 
-export default function MobileMenu() {
+export default function MobileMenu({ exams = [] }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isExamsOpen, setIsExamsOpen] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
   const { data: session, isPending } = useSession();
+
+  // Group exams by category
+  const grouped = exams.reduce((acc, exam) => {
+    const cat = exam.category || "Others";
+    acc[cat] = acc[cat] || [];
+    acc[cat].push(exam);
+    return acc;
+  }, {});
+
+  const groupedEntries = Object.entries(grouped);
 
   const closeMenu = () => {
     setIsOpen(false);
@@ -166,21 +178,22 @@ export default function MobileMenu() {
         />
       )}
 
-      {/* Slide Panel */}
+      {/* Slide Panel — 80% wide, slides in from left */}
       <div
-        className={`fixed inset-x-0 top-16 z-50 h-[calc(100dvh-4rem)] overflow-hidden transition-opacity duration-300 ease-in-out ${
-          isOpen
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0"
-        }`}
+        className={`fixed inset-x-0 top-16 z-50 h-[calc(100dvh-4rem)] pointer-events-none`}
       >
         <div
-          className={`absolute inset-y-0 left-0 flex h-full w-full flex-col border-l border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl transition-transform duration-300 ease-in-out ${
-            isOpen ? "translate-x-0" : "translate-x-full"
+          className={`absolute inset-y-0 left-0 flex h-full w-4/5 max-w-sm flex-col border-r border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl transition-transform duration-300 ease-in-out pointer-events-auto ${
+            isOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
           {/* Nav Links */}
-          <nav className="flex-1 p-4">
+          <nav className="flex-1 overflow-y-auto p-4">
+            {/* Mobile Search */}
+            <div className="mb-4">
+              <NavbarSearch exams={exams} />
+            </div>
+
             {/* Exams Accordion */}
             <div>
               <button
@@ -212,26 +225,52 @@ export default function MobileMenu() {
                 }`}
               >
                 <div className="pl-2 pr-2 pb-2 space-y-4 mt-2">
-                  {examCategories.map((cat) => (
-                    <div key={cat.category}>
-                      <h4 className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 px-4 mb-2">
-                        {cat.category}
-                      </h4>
-                      <ul className="space-y-0.5">
-                        {cat.exams.map((exam) => (
-                          <li key={exam.name}>
-                            <Link
-                              href={exam.href}
-                              onClick={closeMenu}
-                              className="block px-4 py-2 rounded-lg text-sm text-gray-600 dark:text-gray-300 hover:bg-primary/5 dark:hover:bg-primary/10 hover:text-primary transition-colors"
-                            >
-                              {exam.name}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
+                  {groupedEntries.length > 0 ? (
+                    groupedEntries.map(([categoryName, categoryExams]) => (
+                      <div key={categoryName}>
+                        <h4 className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 px-4 mb-2">
+                          {categoryName}
+                        </h4>
+                        <ul className="space-y-0.5">
+                          {categoryExams.slice(0, 5).map((exam) => (
+                            <li key={exam.id}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  closeMenu();
+                                  router.push("/dashboard");
+                                }}
+                                className="w-full block px-4 py-2 rounded-lg text-sm text-left text-gray-600 dark:text-gray-300 hover:bg-primary/5 dark:hover:bg-primary/10 hover:text-primary transition-colors cursor-pointer"
+                              >
+                                {exam.name}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))
+                  ) : (
+                    examCategories.map((cat) => (
+                      <div key={cat.category}>
+                        <h4 className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 px-4 mb-2">
+                          {cat.category}
+                        </h4>
+                        <ul className="space-y-0.5">
+                          {cat.exams.map((exam) => (
+                            <li key={exam.name}>
+                              <Link
+                                href="/dashboard"
+                                onClick={closeMenu}
+                                className="block px-4 py-2 rounded-lg text-sm text-gray-600 dark:text-gray-300 hover:bg-primary/5 dark:hover:bg-primary/10 hover:text-primary transition-colors"
+                              >
+                                {exam.name}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))
+                  )}
 
                   {/* Browse All
                   <Link

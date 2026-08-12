@@ -13,7 +13,11 @@ const pool = new pg.Pool({
   max: 5, // max 5 connections
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000,
-  ssl: { rejectUnauthorized: false }, // needed for Neon/Supabase/Railway
+  ssl:
+    process.env.DATABASE_URL?.includes("sslmode=") ||
+    process.env.DATABASE_URL?.includes("neon.tech")
+      ? { rejectUnauthorized: false }
+      : false,
 });
 
 const adapter = new PrismaPg(pool);
