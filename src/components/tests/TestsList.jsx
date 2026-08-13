@@ -46,23 +46,23 @@ export default function TestsList({
     {
       key: "full_mock",
       label: "Full Test",
-      icon: "📝",
+      icon: "/staticIcons/test.webp",
       count: fullMockTests.length,
     },
-    { key: "pyq", label: "PYQ Test", icon: "📜", count: pyqTests.length },
+    { key: "pyq", label: "PYQ Test", icon: "/staticIcons/exam.webp", count: pyqTests.length },
     {
       key: "subject",
       label: "Subject Test",
-      icon: "📚",
+      icon: "/staticIcons/books.webp",
       count: sectionalTests.length,
     },
     {
       key: "chapter",
       label: "Chapter Test",
-      icon: "📖",
+      icon: "/staticIcons/chapter.webp",
       count: chapterTests.length,
     },
-    { key: "topic", label: "Topic Test", icon: "📄", count: topicTests.length },
+    { key: "topic", label: "Topic Test", icon: "/staticIcons/topic.webp", count: topicTests.length },
   ];
 
   const handleTabChange = (key) => {
@@ -99,7 +99,9 @@ export default function TestsList({
                 : "bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-gray-600 dark:text-gray-400 hover:border-primary/50"
             }`}
           >
-            <span>{tab.icon}</span>
+            <span>
+              <img src={tab.icon} alt={tab.label} className="w-5 h-5" />
+            </span>
             <span>{tab.label}</span>
             <span
               className={`text-xs px-1.5 py-0.5 rounded-full ${
@@ -141,7 +143,7 @@ export default function TestsList({
         <>
           {filterTests(pyqTests).length === 0 ? (
             <EmptyState
-              icon="📜"
+              icon="/staticIcons/exam.webp"
               title="No PYQ Tests"
               text="Previous year tests will appear here once added."
             />
@@ -171,11 +173,12 @@ export default function TestsList({
             // Show all subjects
             <div>
               <h2 className="font-heading text-lg font-bold mb-4">
-                📚 Select a Subject
+                <img src="/staticIcons/books.webp" alt="Subjects" className="w-6 h-6 inline-block mr-2" />  
+                 Select a Subject
               </h2>
               {subjects.length === 0 ? (
                 <EmptyState
-                  icon="📚"
+                  icon="/staticIcons/books.webp"
                   title="No Subjects"
                   text="Subjects will appear here once added."
                 />
@@ -197,7 +200,7 @@ export default function TestsList({
                     return (
                       <SelectionCard
                         key={subject.id}
-                        icon="📚"
+                        icon="/staticIcons/books.webp"
                         title={subject.name}
                         subtitle={`${subTests.length} tests`}
                         done={done}
@@ -216,7 +219,7 @@ export default function TestsList({
               backLabel="All Subjects"
               onBack={() => setSelectedSubjectId(null)}
               title={subjects.find((s) => s.id === selectedSubjectId)?.name}
-              icon="📚"
+              icon="/staticIcons/books.webp"
             >
               {(() => {
                 const subject = subjects.find(
@@ -227,7 +230,7 @@ export default function TestsList({
                 );
                 return tests.length === 0 ? (
                   <EmptyState
-                    icon="📝"
+                    icon="/staticIcons/books.webp"
                     title="No Tests"
                     text={`No ${filter !== "all" ? filter : ""} tests for this subject.`}
                   />
@@ -276,7 +279,7 @@ export default function TestsList({
                     {/* Subject heading */}
                     <div className="flex items-center gap-2 mb-3">
                       <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
-                        📚
+                        <img src="/staticIcons/books.webp" alt={subject.name} className="w-4 h-4" />
                       </div>
                       <h3 className="font-heading font-bold text-base">
                         {subject.name}
@@ -308,7 +311,7 @@ export default function TestsList({
                           return (
                             <SelectionCard
                               key={chapter.id}
-                              icon="📖"
+                              icon="/staticIcons/chapter.webp"
                               title={chapter.name}
                               subtitle={`${chTests.length} tests`}
                               done={done}
@@ -327,7 +330,7 @@ export default function TestsList({
 
               {subjects.every((s) => s.chapters.length === 0) && (
                 <EmptyState
-                  icon="📖"
+                  icon="/staticIcons/chapter.webp"
                   title="No Chapters"
                   text="Chapters will appear here once added."
                 />
@@ -402,7 +405,7 @@ export default function TestsList({
                     {/* Subject heading */}
                     <div className="flex items-center gap-2 mb-3">
                       <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
-                        📚
+                        <img src="/staticIcons/books.webp" alt={subject.name} className="w-4 h-4" />
                       </div>
                       <h3 className="font-heading font-bold text-base">
                         {subject.name}
@@ -418,7 +421,7 @@ export default function TestsList({
                           <div key={chapter.id}>
                             {/* Chapter sub-heading */}
                             <div className="flex items-center gap-2 mb-2">
-                              <span className="text-sm">📖</span>
+                              <img src="/staticIcons/chapter.webp" alt={chapter.name} className="w-4 h-4" />
                               <h4 className="font-semibold text-sm text-gray-600 dark:text-gray-400">
                                 {chapter.name}
                               </h4>
@@ -444,7 +447,7 @@ export default function TestsList({
                                 return (
                                   <SelectionCard
                                     key={topic.id}
-                                    icon="📄"
+                                    icon="/staticIcons/topic.webp"
                                     title={topic.name}
                                     subtitle={`${tTests.length} tests`}
                                     done={done}
@@ -468,7 +471,7 @@ export default function TestsList({
                 s.chapters.every((c) => c.topics.length === 0),
               ) && (
                 <EmptyState
-                  icon="📄"
+                  icon="/staticIcons/topic.webp"
                   title="No Topics"
                   text="Topics will appear here once added."
                 />
@@ -557,7 +560,7 @@ function FullMockSection({
   if (levels.length === 0 && noLevelTests.length === 0) {
     return (
       <EmptyState
-        icon="📝"
+        icon="/staticIcons/test.webp"
         title="No Full Mock Tests"
         text="Full mock tests will appear here once added."
       />
@@ -607,7 +610,7 @@ function FullMockSection({
             >
               <div
                 className={`h-14 w-14 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden ${
-                  isLocked ? "bg-gray-100 dark:bg-slate-800" : "bg-primary/10"
+                  isLocked ? "bg-gray-100 dark:bg-slate-800" : "bg-primary/5"
                 }`}
               >
                 {isLocked ? (
@@ -616,8 +619,8 @@ function FullMockSection({
                   <CloudinaryImage
                     src={level.badge}
                     type="exam"
-                    width={46}
-                    height={46}
+                    width={48}
+                    height={48}
                     alt={level.name}
                   />
                 )}
@@ -704,7 +707,7 @@ function FullMockSection({
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
           <div className="p-5 flex items-center gap-4">
             <div className="h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center text-3xl">
-              📝
+              <img src="/staticIcons/test.webp" alt="Practice Mocks" className="w-6 h-6" />
             </div>
             <div>
               <h3 className="font-heading text-lg font-bold">Practice Mocks</h3>
@@ -785,7 +788,7 @@ function SelectionCard({
         <div
           className={`${small ? "h-10 w-10 text-lg" : "h-12 w-12 text-2xl"} rounded-xl ${c.iconBg} flex items-center justify-center`}
         >
-          {icon}
+          <img src={icon} alt={title} className="w-6 h-6" />
         </div>
         <div className="flex-1 min-w-0">
           <h3
@@ -857,14 +860,15 @@ function SelectedView({
         )}
         <span className="text-gray-300 dark:text-gray-600">/</span>
         <span className="font-semibold text-sm text-gray-700 dark:text-gray-300">
-          {icon} {title}
+          <img src={icon} alt={title} className="w-4 h-4 inline-block mr-1" />
+           {title}
         </span>
       </div>
 
       {/* Title */}
       <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 mb-4 flex items-center gap-4">
         <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-3xl">
-          {icon}
+          <img src={icon} alt={title} className="w-8 h-8" />
         </div>
         <div>
           <h2 className="font-heading text-xl font-bold">{title}</h2>
@@ -1015,7 +1019,9 @@ function StatPill({ label, value }) {
 function EmptyState({ icon, title, text }) {
   return (
     <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-12 text-center">
-      <div className="text-4xl mb-3">{icon}</div>
+      <div className="text-4xl mb-3">
+        <img src={icon} alt={title} className="w-10 h-10 mx-auto" />
+      </div>
       <h3 className="font-bold text-lg mb-2">{title}</h3>
       <p className="text-sm text-gray-500">{text}</p>
     </div>

@@ -45,20 +45,22 @@ export default function TestsPageClient({
             <div className="flex-1 overflow-x-auto scrollbar-hide pb-1">
               <div className="inline-flex items-center gap-2">
                 {[
-                  { key: "all", label: "All", icon: "📋" },
-                  { key: "attempted", label: "Attempted", icon: "✅" },
-                  { key: "unattempted", label: "Unattempted", icon: "⏳" },
+                  { key: "all", label: "All", icon: "/staticIcons/all.webp" },
+                  { key: "attempted", label: "Attempted", icon: "/staticIcons/completed.webp" },
+                  { key: "unattempted", label: "Unattempted", icon: "/staticIcons/unattempted.webp" },
                 ].map((f) => (
                   <button
                     key={f.key}
                     onClick={() => setFilter(f.key)}
-                    className={`px-2 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    className={`px-3 py-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       filter === f.key
                         ? "bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-900"
                         : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-slate-700"
                     }`}
                   >
-                    {f.icon} {f.label}
+                    <span>
+                      <img src={f.icon} alt={f.label} className="w-4 h-4 inline-block mr-1" />
+                    </span> {f.label}
                   </button>
                 ))}
               </div>

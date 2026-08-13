@@ -11,7 +11,7 @@ export default async function StudentTestsPage() {
     return (
       <div className="max-w-5xl mx-auto">
         <div className="bg-white dark:bg-slate-900 border-2 border-dashed border-gray-200 dark:border-slate-800 rounded-2xl p-12 text-center">
-          <div className="text-5xl mb-4">🎯</div>
+          <img src="/staticIcons/exam.webp" alt="Pick Exam" className="mx-auto mb-6 w-16 h-16" />
           <h1 className="font-heading text-2xl font-extrabold mb-2">
             Pick your target exam first
           </h1>
