@@ -1,3 +1,4 @@
+export const runtime = "nodejs";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -37,79 +38,119 @@ function normalizeEnum(value, validValues) {
 }
 
 // Parse correct_answer from CSV string based on question type
-function parseCorrectAnswer(rawAnswer, type) {
+function parseAnswerLetters(answer) {
+  const cleaned = answer.toString().trim().toUpperCase().replace(/\s+/g, "");
+
+  if (/[,;|]/.test(cleaned)) {
+    return cleaned.split(/[,;|]+/).filter(Boolean);
+  }
+
+  // Allows "AC" as A,C for MULTIPLE_CORRECT
+  return cleaned.split("").filter(Boolean);
+}
+
+function parseCorrectAnswer(rawAnswer, type, optionsCount = 4) {
   if (rawAnswer === undefined || rawAnswer === null || rawAnswer === "") {
     return { value: null, error: "correct_answer is required" };
   }
 
   const answer = rawAnswer.toString().trim();
 
-  // Letter to index map
-  const letterToIndex = { A: 0, B: 1, C: 2, D: 3, E: 4, F: 5 };
+  const letterToIndex = {
+    A: 0,
+    B: 1,
+    C: 2,
+    D: 3,
+    E: 4,
+    F: 5,
+  };
 
   switch (type) {
     case "MCQ":
     case "ASSERTION_REASON": {
       const upper = answer.toUpperCase();
-      if (letterToIndex[upper] === undefined) {
+
+      if (upper.length !== 1 || letterToIndex[upper] === undefined) {
         return {
           value: null,
-          error: `correct_answer must be A, B, C, or D for ${type}`,
+          error: `correct_answer must be a single letter like A, B, C, or D for ${type}`,
         };
       }
-      return { value: letterToIndex[upper], error: null };
+
+      const index = letterToIndex[upper];
+
+      if (index >= optionsCount) {
+        return {
+          value: null,
+          error: `correct_answer "${upper}" does not match available options`,
+        };
+      }
+
+      return { value: index, error: null };
     }
 
     case "MULTIPLE_CORRECT": {
-      // Accepts "A,C" or "A, C" or "AC"
-      const letters = answer
-        .toUpperCase()
-        .split(/[,\s]+/)
-        .filter(Boolean);
+      const letters = parseAnswerLetters(answer);
       const indices = [];
+
       for (const letter of letters) {
         if (letterToIndex[letter] === undefined) {
           return {
             value: null,
-            error: `Invalid letter "${letter}" in correct_answer for MULTIPLE_CORRECT`,
+            error: `Invalid answer letter "${letter}" in MULTIPLE_CORRECT`,
           };
         }
-        indices.push(letterToIndex[letter]);
+
+        const index = letterToIndex[letter];
+
+        if (index >= optionsCount) {
+          return {
+            value: null,
+            error: `Answer letter "${letter}" does not match available options`,
+          };
+        }
+
+        indices.push(index);
       }
-      if (indices.length === 0) {
+
+      const uniqueIndices = [...new Set(indices)].sort((a, b) => a - b);
+
+      if (uniqueIndices.length === 0) {
         return {
           value: null,
           error: "MULTIPLE_CORRECT requires at least one correct answer",
         };
       }
-      return { value: [...new Set(indices)].sort(), error: null };
+
+      return { value: uniqueIndices, error: null };
     }
 
     case "INTEGER": {
-      const num = parseInt(answer, 10);
-      if (isNaN(num) || num.toString() !== answer.replace(/\.0+$/, "")) {
+      if (!/^-?\d+$/.test(answer)) {
         return {
           value: null,
           error: "correct_answer must be a whole number for INTEGER type",
         };
       }
+
       return { value: answer, error: null };
     }
 
     case "NUMERICAL": {
-      const num = parseFloat(answer);
-      if (isNaN(num)) {
+      const num = Number(answer);
+
+      if (!Number.isFinite(num)) {
         return {
           value: null,
-          error: "correct_answer must be a number for NUMERICAL type",
+          error: "correct_answer must be a valid number for NUMERICAL type",
         };
       }
+
       return { value: answer, error: null };
     }
 
     case "MATCH_THE_FOLLOWING":
     case "CASE_STUDY": {
-      // Not supported in bulk upload
       return {
         value: null,
         error: `${type} is not supported in bulk upload yet`,
@@ -117,7 +158,10 @@ function parseCorrectAnswer(rawAnswer, type) {
     }
 
     default:
-      return { value: null, error: `Unknown question type: ${type}` };
+      return {
+        value: null,
+        error: `Unknown question type: ${type}`,
+      };
   }
 }
 
@@ -258,7 +302,11 @@ function validateRow(row, rowIndex, scope, resolvedTopicId = null) {
       }
     }
 
-    const answerResult = parseCorrectAnswer(row.correct_answer, type);
+   const answerResult = parseCorrectAnswer(
+     row.correct_answer,
+     type,
+     Array.isArray(options) ? options.length : 4,
+   );
     if (answerResult.error) {
       errors.push(answerResult.error);
     } else {
@@ -340,11 +388,16 @@ function parseFileToRows(buffer, filename) {
     const sheetName = workbook.SheetNames[0];
     const sheet = workbook.Sheets[sheetName];
 
-    // Convert to array of objects with header row
-    const rows = XLSX.utils.sheet_to_json(sheet, {
-      defval: "", // empty cells = ""
-      raw: false, // all values as strings
+    const rawRows = XLSX.utils.sheet_to_json(sheet, {
+      defval: "",
+      raw: false,
+      blankrows: false,
     });
+
+    const rows = rawRows
+      .map(normalizeRowKeys)
+      .filter((row) => !isEmptyRow(row))
+      .filter((row) => !isInstructionRow(row));
 
     return { rows, error: null };
   } catch (err) {
@@ -521,6 +574,138 @@ async function detectDbDuplicates(validatedRows) {
   });
 }
 
+function normalizeHeaderKey(key) {
+  return key
+    ?.toString()
+    .replace(/^\uFEFF/, "") // remove BOM from CSV headers
+    .trim()
+    .toLowerCase()
+    .replace(/[^\w]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+function normalizeRowKeys(row) {
+  const normalized = {};
+
+  for (const [key, value] of Object.entries(row)) {
+    const normalizedKey = normalizeHeaderKey(key);
+
+    if (!normalizedKey) continue;
+
+    normalized[normalizedKey] = value;
+  }
+
+  return normalized;
+}
+
+function isEmptyRow(row) {
+  return Object.values(row).every(
+    (value) =>
+      value === null || value === undefined || value.toString().trim() === "",
+  );
+}
+
+function isInstructionRow(row) {
+  const typeValue = normalizeText(row.type);
+  const textValue = normalizeText(row.text);
+
+  return (
+    typeValue.includes("question type") ||
+    textValue.includes("full question text") ||
+    typeValue === "type" ||
+    textValue === "text"
+  );
+}
+
+async function validateScopeEntity(scope, ids) {
+  const { examId, subjectId, chapterId, topicId } = ids;
+
+  if (scope === "EXAM") {
+    const exam = await db.exam.findUnique({
+      where: { id: examId },
+      select: { id: true },
+    });
+
+    if (!exam) return "Selected exam does not exist";
+  }
+
+  if (scope === "SUBJECT") {
+    const subject = await db.subject.findUnique({
+      where: { id: subjectId },
+      select: {
+        id: true,
+        examId: true,
+      },
+    });
+
+    if (!subject) return "Selected subject does not exist";
+
+    if (examId && subject.examId !== examId) {
+      return "Selected subject does not belong to selected exam";
+    }
+  }
+
+  if (scope === "CHAPTER") {
+    const chapter = await db.chapter.findUnique({
+      where: { id: chapterId },
+      select: {
+        id: true,
+        subjectId: true,
+        subject: {
+          select: {
+            examId: true,
+          },
+        },
+      },
+    });
+
+    if (!chapter) return "Selected chapter does not exist";
+
+    if (subjectId && chapter.subjectId !== subjectId) {
+      return "Selected chapter does not belong to selected subject";
+    }
+
+    if (examId && chapter.subject.examId !== examId) {
+      return "Selected chapter does not belong to selected exam";
+    }
+  }
+
+  if (scope === "TOPIC") {
+    const topic = await db.topic.findUnique({
+      where: { id: topicId },
+      select: {
+        id: true,
+        chapterId: true,
+        chapter: {
+          select: {
+            subjectId: true,
+            subject: {
+              select: {
+                examId: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!topic) return "Selected topic does not exist";
+
+    if (chapterId && topic.chapterId !== chapterId) {
+      return "Selected topic does not belong to selected chapter";
+    }
+
+    if (subjectId && topic.chapter.subjectId !== subjectId) {
+      return "Selected topic does not belong to selected subject";
+    }
+
+    if (examId && topic.chapter.subject.examId !== examId) {
+      return "Selected topic does not belong to selected exam";
+    }
+  }
+
+  return null;
+}
 // ==================== MAIN HANDLER ====================
 
 export async function POST(request) {
@@ -529,6 +714,7 @@ export async function POST(request) {
 
     // ── Parse multipart form data ──────────────────────
     const formData = await request.formData();
+    const dryRun = formData.get("dryRun")?.toString() === "true";
     const file = formData.get("file");
     const scope = formData.get("scope")?.toString().toUpperCase();
     const examId = formData.get("examId")?.toString() || null;
@@ -557,6 +743,17 @@ export async function POST(request) {
     const scopeError = scopeValidation[scope];
     if (scopeError) {
       return NextResponse.json({ error: scopeError }, { status: 400 });
+    }
+
+    const entityError = await validateScopeEntity(scope, {
+      examId,
+      subjectId,
+      chapterId,
+      topicId,
+    });
+
+    if (entityError) {
+      return NextResponse.json({ error: entityError }, { status: 400 });
     }
 
     // ── Validate file ──────────────────────────────────
@@ -638,6 +835,45 @@ export async function POST(request) {
     );
     const duplicates = validatedRows.filter((vr) => vr.isDuplicate);
     const errors = validatedRows.filter((vr) => !vr.isValid && !vr.isDuplicate);
+
+    const previewRows = toInsert.map((vr) => ({
+      row: vr.rowIndex,
+      id: null,
+      text:
+        vr.parsed.text?.substring(0, 80) +
+        (vr.parsed.text?.length > 80 ? "..." : ""),
+      type: vr.parsed.type,
+    }));
+
+    if (dryRun) {
+      return NextResponse.json({
+        success: true,
+        dryRun: true,
+        summary: {
+          total: rows.length,
+          valid: toInsert.length,
+          inserted: 0,
+          duplicates: duplicates.length,
+          errors: errors.length,
+        },
+        inserted: previewRows,
+        duplicates: duplicates.map((vr) => ({
+          row: vr.rowIndex,
+          text:
+            vr.parsed.text?.substring(0, 80) +
+            (vr.parsed.text?.length > 80 ? "..." : ""),
+          reasons: vr.errors,
+        })),
+        errors: errors.map((vr) => ({
+          row: vr.rowIndex,
+          text:
+            vr.parsed.text?.substring(0, 80) +
+            (vr.parsed.text?.length > 80 ? "..." : ""),
+          reasons: vr.errors,
+          warnings: vr.warnings,
+        })),
+      });
+    }
 
     // ── Bulk insert in transaction ─────────────────────
     let insertedQuestions = [];

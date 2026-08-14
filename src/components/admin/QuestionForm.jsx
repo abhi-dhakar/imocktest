@@ -6,6 +6,7 @@ import QuestionImagesUpload from "./QuestionImagesUpload";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { QUESTION_TYPES, DIFFICULTY_LEVELS } from "@/lib/constants";
+import LatexRenderer from "@/components/LatexRenderer";
 
 const DEFAULT_OPTIONS_BY_TYPE = {
   MCQ: ["", "", "", ""],
@@ -850,8 +851,19 @@ function QuestionPreview({ formData }) {
       </div>
 
       {/* Question Text */}
-      <div className="text-base font-medium whitespace-pre-wrap">
-        {formData.text || "Question text will appear here..."}
+      {/* ✅ Question Text with LaTeX */}
+      <div className="text-base font-medium">
+        {formData.text ? (
+          <LatexRenderer
+            text={formData.text}
+            block={true}
+            className="text-base font-medium"
+          />
+        ) : (
+          <span className="text-gray-400">
+            Question text will appear here...
+          </span>
+        )}
       </div>
 
       {/* Images Preview */}
@@ -883,8 +895,15 @@ function QuestionPreview({ formData }) {
                 <div className="h-8 w-8 rounded-full bg-gray-100 dark:bg-slate-800 font-bold text-sm flex items-center justify-center flex-shrink-0">
                   {String.fromCharCode(65 + index)}
                 </div>
+                {/* ✅ Option with LaTeX */}
                 <div className="flex-1 text-sm">
-                  {option || `Option ${String.fromCharCode(65 + index)}`}
+                  {option ? (
+                    <LatexRenderer text={option} />
+                  ) : (
+                    <span className="text-gray-400">
+                      Option {String.fromCharCode(65 + index)}
+                    </span>
+                  )}
                 </div>
               </div>
             ))}

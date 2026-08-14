@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { QUESTION_TYPES, getDifficultyClass } from "@/lib/constants";
+import LatexRenderer from "@/components/LatexRenderer";
 
 export default function QuestionDisplay({
   question,
@@ -41,12 +42,16 @@ export default function QuestionDisplay({
 
       {/* Question Text + Images */}
       <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 mb-4">
-        {/* Question Text */}
-        <p className="text-base leading-relaxed font-medium whitespace-pre-wrap">
-          {question.text}
-        </p>
+        {/* ✅ Question Text with LaTeX */}
+        <div className="text-base leading-relaxed font-medium">
+          <LatexRenderer
+            text={question.text}
+            block={true}
+            className="text-base leading-relaxed font-medium"
+          />
+        </div>
 
-        {/* ═══ IMAGES ═══ */}
+        {/* Images */}
         {question.images?.length > 0 && (
           <div className="mt-5 space-y-3">
             {question.images.map((img, i) => (
@@ -103,7 +108,6 @@ function QuestionImage({ src, index, total }) {
           </div>
         )}
 
-        {/* Image */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={src}
@@ -116,7 +120,6 @@ function QuestionImage({ src, index, total }) {
           loading="lazy"
         />
 
-        {/* Figure label + zoom hint */}
         {loaded && (
           <div className="flex items-center justify-between px-3 py-1.5 border-t border-gray-100 dark:border-slate-700 bg-white dark:bg-slate-900">
             {total > 1 ? (
@@ -153,15 +156,12 @@ function QuestionImage({ src, index, total }) {
           onClick={() => setExpanded(false)}
         >
           <div className="relative max-w-5xl w-full">
-            {/* Close button */}
             <button
               onClick={() => setExpanded(false)}
               className="absolute -top-10 right-0 text-white/70 hover:text-white font-semibold text-sm cursor-pointer"
             >
               ✕ Close
             </button>
-
-            {/* Full image */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={src}
@@ -169,7 +169,6 @@ function QuestionImage({ src, index, total }) {
               className="w-full max-h-[85vh] object-contain rounded-xl"
               onClick={(e) => e.stopPropagation()}
             />
-
             {total > 1 && (
               <p className="text-center text-white/50 text-xs mt-3">
                 Figure {index + 1} of {total}
@@ -207,9 +206,7 @@ function AnswerInput({ question, selectedAnswer, onAnswer }) {
       );
 
     case "INTEGER":
-      return (
-        <IntegerInput value={selectedAnswer ?? ""} onChange={onAnswer} />
-      );
+      return <IntegerInput value={selectedAnswer ?? ""} onChange={onAnswer} />;
 
     case "NUMERICAL":
       return (
@@ -274,8 +271,11 @@ function MCQInput({ options, selected, onSelect }) {
             >
               {labels[idx]}
             </span>
-            <span className="text-sm leading-relaxed mt-0.5">
-              {typeof option === "object" ? option.text : option}
+            {/* ✅ Option text with LaTeX */}
+            <span className="text-sm leading-relaxed mt-0.5 flex-1">
+              <LatexRenderer
+                text={typeof option === "object" ? option.text : option}
+              />
             </span>
           </button>
         );
@@ -323,8 +323,11 @@ function MultipleCorrectInput({ options, selected, onSelect }) {
             >
               {isSelected ? "✓" : labels[idx]}
             </span>
-            <span className="text-sm leading-relaxed mt-0.5">
-              {typeof option === "object" ? option.text : option}
+            {/* ✅ Option text with LaTeX */}
+            <span className="text-sm leading-relaxed mt-0.5 flex-1">
+              <LatexRenderer
+                text={typeof option === "object" ? option.text : option}
+              />
             </span>
           </button>
         );
@@ -436,7 +439,8 @@ function MatchInput({ options, selected, onSelect }) {
                   <span className="font-bold text-primary mr-2">
                     {labels[li]}.
                   </span>
-                  {leftItem}
+                  {/* ✅ Left column with LaTeX */}
+                  <LatexRenderer text={leftItem} />
                 </td>
                 {options.right.map((rightItem, ri) => (
                   <td key={ri} className="p-3 text-center">
@@ -459,11 +463,9 @@ function MatchInput({ options, selected, onSelect }) {
             <tr className="border-t border-gray-100 dark:border-slate-800">
               <td className="p-3 text-xs text-gray-400">Column B →</td>
               {options.right.map((rightItem, ri) => (
-                <td
-                  key={ri}
-                  className="p-3 text-xs text-center text-gray-500"
-                >
-                  {rightItem}
+                <td key={ri} className="p-3 text-xs text-center text-gray-500">
+                  {/* ✅ Right column with LaTeX */}
+                  <LatexRenderer text={rightItem} />
                 </td>
               ))}
             </tr>

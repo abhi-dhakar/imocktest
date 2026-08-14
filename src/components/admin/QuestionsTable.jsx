@@ -10,6 +10,7 @@ import {
   getTypeIcon,
 } from "@/lib/constants";
 import CloudinaryImage from "../CloudinaryImage";
+import LatexRenderer from "@/components/LatexRenderer";
 
 export default function QuestionsTable({
   questions,
@@ -47,9 +48,15 @@ export default function QuestionsTable({
   };
 
   const handleDelete = async (question) => {
+    // Strip LaTeX markers for plain text in confirm dialog
+    const plainText = question.text
+      .replace(/\$\$[\s\S]*?\$\$/g, "[math]")
+      .replace(/\$[^$\n]+?\$/g, "[math]")
+      .slice(0, 100);
+
     if (
       !confirm(
-        `Delete this question?\n\n"${question.text.slice(0, 100)}..."\n\nThis cannot be undone.`,
+        `Delete this question?\n\n"${plainText}..."\n\nThis cannot be undone.`,
       )
     )
       return;
@@ -66,7 +73,7 @@ export default function QuestionsTable({
     } finally {
       setDeletingId(null);
     }
-  };
+  };;
 
   const goToPage = (p) => {
     const params = new URLSearchParams(searchParams);
@@ -224,8 +231,9 @@ export default function QuestionsTable({
                 {/* Content */}
                 <div className="flex-1 min-w-0">
                   {/* Text */}
+                  {/* ✅ Text with LaTeX */}
                   <div className="font-medium text-sm mb-2 line-clamp-2">
-                    {q.text}
+                    <LatexRenderer text={q.text} />
                   </div>
 
                   {/* Meta */}

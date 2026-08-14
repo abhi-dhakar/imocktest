@@ -206,7 +206,7 @@ export default function BulkUploadClient({ exams = [] }) {
   };
 
   // ── Upload handler ─────────────────────────────────
-  const handleUpload = async () => {
+  const handleUpload = async ({ dryRun = false } = {}) => {
     if (!file) {
       setUploadError("Please select a file");
       return;
@@ -229,7 +229,7 @@ export default function BulkUploadClient({ exams = [] }) {
       formData.append("subjectId", selectedSubjectId || "");
       formData.append("chapterId", selectedChapterId || "");
       formData.append("topicId", selectedTopicId || "");
-
+      formData.append("dryRun", dryRun ? "true" : "false");
       const res = await fetch("/api/admin/questions/bulk", {
         method: "POST",
         body: formData,
@@ -397,7 +397,22 @@ export default function BulkUploadClient({ exams = [] }) {
         {file && isScopeValid() && (
           <div className="mt-4 flex items-center gap-3">
             <button
-              onClick={handleUpload}
+              onClick={() => handleUpload({ dryRun: true })}
+              disabled={uploading}
+              className="inline-flex items-center gap-2 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 font-semibold px-5 py-2.5 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {uploading ? (
+                <>
+                  <Spinner />
+                  Checking...
+                </>
+              ) : (
+                <>🔍 Validate Only</>
+              )}
+            </button>
+
+            <button
+              onClick={() => handleUpload({ dryRun: false })}
               disabled={uploading}
               className="inline-flex items-center gap-2 bg-primary hover:bg-primary-hover text-white font-semibold px-6 py-2.5 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
@@ -860,6 +875,10 @@ function FilePreviewCard({ file, onClear }) {
 function ResultReport({ result, activeTab, onTabChange, onDownloadErrors }) {
   const { summary, inserted, duplicates, errors } = result;
   const hasIssues = summary.duplicates > 0 || summary.errors > 0;
+const isDryRun = result.dryRun;
+const validCount = isDryRun
+  ? (summary.valid ?? inserted.length)
+  : summary.inserted;
 
   const tabs = [
     {
@@ -899,10 +918,12 @@ function ResultReport({ result, activeTab, onTabChange, onDownloadErrors }) {
               ) : (
                 <span className="text-red-500">❌</span>
               )}
-              Upload Complete
+              {isDryRun ? "Validation Complete" : "Upload Complete"}
             </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              Processed {summary.total} rows from your file
+              {isDryRun
+                ? `Validated ${summary.total} rows. No questions were inserted.`
+                : `Processed ${summary.total} rows from your file`}
             </p>
           </div>
 
@@ -920,8 +941,8 @@ function ResultReport({ result, activeTab, onTabChange, onDownloadErrors }) {
         {/* Summary cards */}
         <div className="grid grid-cols-3 gap-3 mt-5">
           <SummaryCard
-            label="Inserted"
-            count={summary.inserted}
+            label={isDryRun ? "Valid" : "Inserted"}
+            count={validCount}
             icon="✅"
             color="green"
           />

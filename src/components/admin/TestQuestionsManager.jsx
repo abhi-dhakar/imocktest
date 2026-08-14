@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getDifficultyClass, getTypeIcon } from "@/lib/constants";
+import LatexRenderer from "@/components/LatexRenderer";
 
 export default function TestQuestionsManager({ test }) {
   const router = useRouter();
@@ -183,8 +184,9 @@ async function loadAvailable() {
                     />
                     <span className="text-lg">{getTypeIcon(q.type)}</span>
                     <div className="flex-1 min-w-0">
+                      {/* ✅ Available question text with LaTeX */}
                       <div className="text-sm font-medium line-clamp-2">
-                        {q.text}
+                        <LatexRenderer text={q.text} />
                       </div>
                       <div className="flex items-center gap-2 text-xs text-gray-500 mt-1">
                         <span
@@ -266,8 +268,9 @@ async function loadAvailable() {
                   {getTypeIcon(q.type)}
                 </span>
                 <div className="flex-1 min-w-0">
+                  {/* ✅ Current question text with LaTeX */}
                   <div className="text-sm font-medium line-clamp-2">
-                    {q.text}
+                    <LatexRenderer text={q.text} />
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 mt-1">
                     <span
