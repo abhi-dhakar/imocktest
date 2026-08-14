@@ -11,25 +11,47 @@ import {
   getTestStatusClass,
 } from "@/lib/constants";
 
-export default function TestsTable({ tests, exams }) {
+const PER_PAGE_OPTIONS = [10, 20, 50, 100];
+
+export default function TestsTable({ tests, total, page, perPage, exams }) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const [search, setSearch] = useState(searchParams.get("search") || "");
   const [examId, setExamId] = useState(searchParams.get("examId") || "");
   const [status, setStatus] = useState(searchParams.get("status") || "");
+  const [testType, setTestType] = useState(searchParams.get("testType") || "");
   const [accessType, setAccessType] = useState(
     searchParams.get("accessType") || "",
   );
   const [deletingId, setDeletingId] = useState(null);
 
-  const updateFilters = (updates) => {
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+
+  // ── URL helper ─────────────────────────────────────
+  const buildUrl = (updates) => {
     const params = new URLSearchParams(searchParams);
     Object.entries(updates).forEach(([key, value]) => {
-      if (value) params.set(key, value);
-      else params.delete(key);
+      if (value === null || value === undefined || value === "") {
+        params.delete(key);
+      } else {
+        params.set(key, value.toString());
+      }
     });
-    router.push(`/admin/tests?${params.toString()}`);
+    return `/admin/tests?${params.toString()}`;
+  };
+
+  const updateFilters = (updates) => {
+    router.push(buildUrl({ ...updates, page: "1" }));
+  };
+
+  const goToPage = (p) => {
+    if (p < 1 || p > totalPages || p === page) return;
+    router.push(buildUrl({ page: p.toString() }));
+  };
+
+  const changePerPage = (newPerPage) => {
+    router.push(buildUrl({ perPage: newPerPage.toString(), page: "1" }));
   };
 
   const handleSearch = (e) => {
@@ -73,7 +95,7 @@ export default function TestsTable({ tests, exams }) {
     }
   };
 
-  const hasFilters = search || examId || status || accessType;
+  const hasFilters = search || examId || status || accessType || testType;
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
@@ -111,16 +133,14 @@ export default function TestsTable({ tests, exams }) {
         </form>
 
         <div className="flex flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <ExamDropdown
-              exams={exams}
-              selectedExamId={examId}
-              onSelect={(id) => {
-                setExamId(id);
-                updateFilters({ examId: id });
-              }}
-            />
-          </div>
+          <ExamDropdown
+            exams={exams}
+            selectedExamId={examId}
+            onSelect={(id) => {
+              setExamId(id);
+              updateFilters({ examId: id });
+            }}
+          />
 
           <select
             value={status}
@@ -134,6 +154,22 @@ export default function TestsTable({ tests, exams }) {
             {TEST_STATUS.map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={testType}
+            onChange={(e) => {
+              setTestType(e.target.value);
+              updateFilters({ testType: e.target.value });
+            }}
+            className="px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm cursor-pointer"
+          >
+            <option value="">All Types</option>
+            {TEST_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
               </option>
             ))}
           </select>
@@ -160,6 +196,7 @@ export default function TestsTable({ tests, exams }) {
                 setSearch("");
                 setExamId("");
                 setStatus("");
+                setTestType("");
                 setAccessType("");
                 router.push("/admin/tests");
               }}
@@ -174,7 +211,8 @@ export default function TestsTable({ tests, exams }) {
       {/* Tests */}
       {tests.length === 0 ? (
         <div className="p-16 text-center">
-          <img 
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
             src="/staticIcons/test.webp"
             alt="No tests"
             className="mx-auto mb-4 w-24 h-24 opacity-50"
@@ -377,11 +415,152 @@ export default function TestsTable({ tests, exams }) {
           })}
         </div>
       )}
+
+      {/* ── Pagination Footer ───────────────────────── */}
+      {total > 0 && (
+        <PaginationFooter
+          page={page}
+          perPage={perPage}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={goToPage}
+          onPerPageChange={changePerPage}
+        />
+      )}
     </div>
   );
 }
 
-// Small dropdown to show exam icons/images in filters
+// ==================== PAGINATION FOOTER ====================
+
+function PaginationFooter({
+  page,
+  perPage,
+  total,
+  totalPages,
+  onPageChange,
+  onPerPageChange,
+}) {
+  const startItem = (page - 1) * perPage + 1;
+  const endItem = Math.min(page * perPage, total);
+
+  return (
+    <div className="px-4 py-3 border-t border-gray-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      {/* Left: showing X-Y of Z */}
+      <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
+        <span>
+          Showing{" "}
+          <strong className="text-gray-700 dark:text-gray-300">
+            {startItem}
+          </strong>
+          –
+          <strong className="text-gray-700 dark:text-gray-300">
+            {endItem}
+          </strong>{" "}
+          of{" "}
+          <strong className="text-gray-700 dark:text-gray-300">{total}</strong>
+        </span>
+
+        {/* Per-page selector */}
+        <div className="flex items-center gap-1.5">
+          <span>Show:</span>
+          <select
+            value={perPage}
+            onChange={(e) => onPerPageChange(parseInt(e.target.value, 10))}
+            className="px-2 py-1 rounded-md border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium cursor-pointer"
+          >
+            {PER_PAGE_OPTIONS.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Right: page navigation */}
+      {totalPages > 1 && (
+        <PageNumbers
+          page={page}
+          totalPages={totalPages}
+          onPageChange={onPageChange}
+        />
+      )}
+    </div>
+  );
+}
+
+// ==================== PAGE NUMBERS ====================
+
+function PageNumbers({ page, totalPages, onPageChange }) {
+  const getPageList = () => {
+    const pages = [];
+    const delta = 1;
+
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (page - delta > 2) pages.push("...");
+
+      const start = Math.max(2, page - delta);
+      const end = Math.min(totalPages - 1, page + delta);
+      for (let i = start; i <= end; i++) pages.push(i);
+
+      if (page + delta < totalPages - 1) pages.push("...");
+      pages.push(totalPages);
+    }
+
+    return pages;
+  };
+
+  const pageList = getPageList();
+
+  return (
+    <div className="flex items-center gap-1">
+      <button
+        onClick={() => onPageChange(page - 1)}
+        disabled={page <= 1}
+        className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+        aria-label="Previous page"
+      >
+        ←
+      </button>
+
+      {pageList.map((p, i) =>
+        p === "..." ? (
+          <span key={`ellipsis-${i}`} className="px-2 text-xs text-gray-400">
+            …
+          </span>
+        ) : (
+          <button
+            key={p}
+            onClick={() => onPageChange(p)}
+            className={`min-w-[32px] px-2 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+              p === page
+                ? "bg-primary text-white"
+                : "border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300"
+            }`}
+          >
+            {p}
+          </button>
+        ),
+      )}
+
+      <button
+        onClick={() => onPageChange(page + 1)}
+        disabled={page >= totalPages}
+        className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+        aria-label="Next page"
+      >
+        →
+      </button>
+    </div>
+  );
+}
+
+// ==================== EXAM DROPDOWN ====================
+
 function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -402,7 +581,7 @@ function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
       <button
         type="button"
         onClick={() => setOpen((s) => !s)}
-        className="w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm"
+        className="w-full flex items-center justify-between gap-3 px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm"
       >
         <div className="flex items-center gap-3 truncate">
           <span className="flex-shrink-0">
@@ -410,13 +589,13 @@ function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
               <CloudinaryImage
                 src={selected.icon}
                 alt={selected.name}
-                width={28}
-                height={28}
+                width={24}
+                height={24}
                 type="exam"
                 className="rounded-md"
               />
             ) : (
-              <span className="text-gray-400">All Exams</span>
+              <span className="text-gray-400 text-sm">All Exams</span>
             )}
           </span>
           <span className="truncate">{selected ? selected.name : ""}</span>
@@ -432,9 +611,11 @@ function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
               onSelect("");
               setOpen(false);
             }}
-            className="w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-slate-800"
+            className={`w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-slate-800 ${
+              !selectedExamId ? "bg-primary/5 text-primary" : ""
+            }`}
           >
-            <span className="text-sm text-gray-600">All Exams</span>
+            <span className="text-sm">All Exams</span>
           </button>
           {exams.map((e) => (
             <button
@@ -444,17 +625,19 @@ function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
                 onSelect(e.id);
                 setOpen(false);
               }}
-              className="w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-slate-800"
+              className={`w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-slate-800 ${
+                selectedExamId === e.id ? "bg-primary/5 text-primary" : ""
+              }`}
             >
               <CloudinaryImage
                 src={e.icon}
                 alt={e.name}
-                width={28}
-                height={28}
+                width={24}
+                height={24}
                 type="exam"
                 className="rounded-md flex-shrink-0"
               />
-              <span className="truncate">{e.name}</span>
+              <span className="truncate text-sm">{e.name}</span>
             </button>
           ))}
         </div>

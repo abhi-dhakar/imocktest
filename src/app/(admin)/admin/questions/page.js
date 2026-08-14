@@ -2,12 +2,24 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import QuestionsTable from "@/components/admin/QuestionsTable";
 
+const ALLOWED_PER_PAGE = [10, 20, 50, 100];
+const DEFAULT_PER_PAGE = 20;
+
 export default async function AdminQuestionsPage({ searchParams }) {
   const params = await searchParams;
-  const page = parseInt(params.page || "1");
-  const perPage = 20;
+
+  // ── Pagination params ────────────────────────────
+  const rawPage = parseInt(params.page || "1", 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+
+  const rawPerPage = parseInt(params.perPage || `${DEFAULT_PER_PAGE}`, 10);
+  const perPage = ALLOWED_PER_PAGE.includes(rawPerPage)
+    ? rawPerPage
+    : DEFAULT_PER_PAGE;
+
   const skip = (page - 1) * perPage;
 
+  // ── Filters (unchanged) ──────────────────────────
   const filters = {
     ...(params.examId && {
       topic: {

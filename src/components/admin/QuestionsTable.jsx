@@ -12,6 +12,8 @@ import {
 import CloudinaryImage from "../CloudinaryImage";
 import LatexRenderer from "@/components/LatexRenderer";
 
+const PER_PAGE_OPTIONS = [10, 20, 50, 100];
+
 export default function QuestionsTable({
   questions,
   total,
@@ -30,16 +32,32 @@ export default function QuestionsTable({
   );
   const [deletingId, setDeletingId] = useState(null);
 
-  const totalPages = Math.ceil(total / perPage);
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
 
-  const updateFilters = (updates) => {
+  // ── URL helper ─────────────────────────────────────
+  const buildUrl = (updates) => {
     const params = new URLSearchParams(searchParams);
     Object.entries(updates).forEach(([key, value]) => {
-      if (value) params.set(key, value);
-      else params.delete(key);
+      if (value === null || value === undefined || value === "") {
+        params.delete(key);
+      } else {
+        params.set(key, value.toString());
+      }
     });
-    params.set("page", "1");
-    router.push(`/admin/questions?${params.toString()}`);
+    return `/admin/questions?${params.toString()}`;
+  };
+
+  const updateFilters = (updates) => {
+    router.push(buildUrl({ ...updates, page: "1" }));
+  };
+
+  const goToPage = (p) => {
+    if (p < 1 || p > totalPages || p === page) return;
+    router.push(buildUrl({ page: p.toString() }));
+  };
+
+  const changePerPage = (newPerPage) => {
+    router.push(buildUrl({ perPage: newPerPage.toString(), page: "1" }));
   };
 
   const handleSearchSubmit = (e) => {
@@ -48,7 +66,6 @@ export default function QuestionsTable({
   };
 
   const handleDelete = async (question) => {
-    // Strip LaTeX markers for plain text in confirm dialog
     const plainText = question.text
       .replace(/\$\$[\s\S]*?\$\$/g, "[math]")
       .replace(/\$[^$\n]+?\$/g, "[math]")
@@ -73,19 +90,13 @@ export default function QuestionsTable({
     } finally {
       setDeletingId(null);
     }
-  };;
-
-  const goToPage = (p) => {
-    const params = new URLSearchParams(searchParams);
-    params.set("page", p);
-    router.push(`/admin/questions?${params.toString()}`);
   };
 
   const hasFilters = search || examId || type || difficulty;
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-      {/* Filters */}
+      {/* ── Filters ─────────────────────────────────── */}
       <div className="p-4 border-b border-gray-100 dark:border-slate-800 space-y-3">
         <form onSubmit={handleSearchSubmit} className="flex gap-2">
           <div className="relative flex-1">
@@ -130,14 +141,6 @@ export default function QuestionsTable({
             <option value="">All Exams</option>
             {exams.map((e) => (
               <option key={e.id} value={e.id}>
-                {/* <CloudinaryImage
-                  src={e.icon}
-                  alt={e.name}
-                  width={18}
-                  height={18}
-                  type="exam"
-                  className="inline-block mr-1"
-                /> */}
                 {e.name}
               </option>
             ))}
@@ -192,7 +195,7 @@ export default function QuestionsTable({
         </div>
       </div>
 
-      {/* Table */}
+      {/* ── Table ───────────────────────────────────── */}
       {questions.length === 0 ? (
         <div className="p-16 text-center">
           <div className="text-4xl mb-3">❓</div>
@@ -223,20 +226,15 @@ export default function QuestionsTable({
               className="p-4 hover:bg-gray-50 dark:hover:bg-slate-800/30 transition-colors"
             >
               <div className="flex items-start gap-4">
-                {/* Type Icon */}
                 <div className="text-2xl flex-shrink-0 mt-1">
                   {getTypeIcon(q.type)}
                 </div>
 
-                {/* Content */}
                 <div className="flex-1 min-w-0">
-                  {/* Text */}
-                  {/* ✅ Text with LaTeX */}
                   <div className="font-medium text-sm mb-2 line-clamp-2">
                     <LatexRenderer text={q.text} />
                   </div>
 
-                  {/* Meta */}
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span
                       className={`px-2 py-0.5 rounded-full font-semibold ${getDifficultyClass(q.difficulty)}`}
@@ -262,7 +260,6 @@ export default function QuestionsTable({
                     </span>
                   </div>
 
-                  {/* Tags */}
                   {q.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1 mt-2">
                       {q.tags.slice(0, 5).map((tag) => (
@@ -282,7 +279,6 @@ export default function QuestionsTable({
                   )}
                 </div>
 
-                {/* Actions */}
                 <div className="flex items-center gap-1 flex-shrink-0">
                   <Link
                     href={`/admin/questions/${q.id}/edit`}
@@ -330,30 +326,158 @@ export default function QuestionsTable({
         </div>
       )}
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="px-5 py-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between">
-          <div className="text-xs text-gray-500">
-            Page {page} of {totalPages} · {total} total
-          </div>
-          <div className="flex gap-1">
-            <button
-              onClick={() => goToPage(page - 1)}
-              disabled={page === 1}
-              className="px-3 py-1.5 text-sm rounded-lg border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-            >
-              Previous
-            </button>
-            <button
-              onClick={() => goToPage(page + 1)}
-              disabled={page === totalPages}
-              className="px-3 py-1.5 text-sm rounded-lg border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-            >
-              Next
-            </button>
-          </div>
-        </div>
+      {/* ── Pagination Footer ───────────────────────── */}
+      {total > 0 && (
+        <PaginationFooter
+          page={page}
+          perPage={perPage}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={goToPage}
+          onPerPageChange={changePerPage}
+        />
       )}
+    </div>
+  );
+}
+
+// ==================== PAGINATION FOOTER ====================
+
+function PaginationFooter({
+  page,
+  perPage,
+  total,
+  totalPages,
+  onPageChange,
+  onPerPageChange,
+}) {
+  const startItem = (page - 1) * perPage + 1;
+  const endItem = Math.min(page * perPage, total);
+
+  return (
+    <div className="px-4 py-3 border-t border-gray-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      {/* Left: showing X-Y of Z */}
+      <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
+        <span>
+          Showing{" "}
+          <strong className="text-gray-700 dark:text-gray-300">
+            {startItem}
+          </strong>
+          –
+          <strong className="text-gray-700 dark:text-gray-300">
+            {endItem}
+          </strong>{" "}
+          of{" "}
+          <strong className="text-gray-700 dark:text-gray-300">{total}</strong>
+        </span>
+
+        {/* Per-page selector */}
+        <div className="flex items-center gap-1.5">
+          <span>Show:</span>
+          <select
+            value={perPage}
+            onChange={(e) => onPerPageChange(parseInt(e.target.value, 10))}
+            className="px-2 py-1 rounded-md border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium cursor-pointer"
+          >
+            {PER_PAGE_OPTIONS.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Right: page navigation */}
+      {totalPages > 1 && (
+        <PageNumbers
+          page={page}
+          totalPages={totalPages}
+          onPageChange={onPageChange}
+        />
+      )}
+    </div>
+  );
+}
+
+// ==================== PAGE NUMBERS ====================
+
+function PageNumbers({ page, totalPages, onPageChange }) {
+  // Build array of page numbers to show
+  // Pattern: 1 ... 4 5 [6] 7 8 ... 20
+  const getPageList = () => {
+    const pages = [];
+    const delta = 1; // pages to show on each side of current
+
+    if (totalPages <= 7) {
+      // Show all pages
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      // Always show first page
+      pages.push(1);
+
+      // Left ellipsis?
+      if (page - delta > 2) pages.push("...");
+
+      // Pages around current
+      const start = Math.max(2, page - delta);
+      const end = Math.min(totalPages - 1, page + delta);
+      for (let i = start; i <= end; i++) pages.push(i);
+
+      // Right ellipsis?
+      if (page + delta < totalPages - 1) pages.push("...");
+
+      // Always show last page
+      pages.push(totalPages);
+    }
+
+    return pages;
+  };
+
+  const pageList = getPageList();
+
+  return (
+    <div className="flex items-center gap-1">
+      {/* Previous */}
+      <button
+        onClick={() => onPageChange(page - 1)}
+        disabled={page <= 1}
+        className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+        aria-label="Previous page"
+      >
+        ←
+      </button>
+
+      {/* Page numbers */}
+      {pageList.map((p, i) =>
+        p === "..." ? (
+          <span key={`ellipsis-${i}`} className="px-2 text-xs text-gray-400">
+            …
+          </span>
+        ) : (
+          <button
+            key={p}
+            onClick={() => onPageChange(p)}
+            className={`min-w-[32px] px-2 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+              p === page
+                ? "bg-primary text-white"
+                : "border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300"
+            }`}
+          >
+            {p}
+          </button>
+        ),
+      )}
+
+      {/* Next */}
+      <button
+        onClick={() => onPageChange(page + 1)}
+        disabled={page >= totalPages}
+        className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+        aria-label="Next page"
+      >
+        →
+      </button>
     </div>
   );
 }

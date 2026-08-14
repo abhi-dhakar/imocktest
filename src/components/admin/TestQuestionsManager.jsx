@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { getDifficultyClass, getTypeIcon } from "@/lib/constants";
 import LatexRenderer from "@/components/LatexRenderer";
 
+const PER_PAGE_OPTIONS = [10, 20, 50];
+
 export default function TestQuestionsManager({ test }) {
   const router = useRouter();
   const [showAdd, setShowAdd] = useState(false);
@@ -16,31 +18,48 @@ export default function TestQuestionsManager({ test }) {
   const [adding, setAdding] = useState(false);
   const [removingId, setRemovingId] = useState(null);
 
+  // ── Server-side pagination state ────────────────
+  const [availPage, setAvailPage] = useState(1);
+  const [availPerPage, setAvailPerPage] = useState(20);
+  const [availTotal, setAvailTotal] = useState(0);
+  const [availTotalPages, setAvailTotalPages] = useState(1);
+
   const currentIds = test.testQuestions.map((tq) => tq.question.id);
 
-async function loadAvailable() {
-  setLoading(true);
-  try {
-    const params = new URLSearchParams({ examId: test.examId });
-    if (search) params.set("search", search);
+  async function loadAvailable({ page = 1, perPage = availPerPage } = {}) {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        examId: test.examId,
+        page: page.toString(),
+        perPage: perPage.toString(),
+      });
+      if (search) params.set("search", search);
 
-    const res = await fetch(`/api/admin/questions/available?${params}`);
+      const res = await fetch(`/api/admin/questions/available?${params}`);
 
-    if (!res.ok) {
-      console.error("Response not OK:", res.status, res.statusText);
+      if (!res.ok) {
+        console.error("Response not OK:", res.status, res.statusText);
+        setAvailable([]);
+        setAvailTotal(0);
+        setAvailTotalPages(1);
+        return;
+      }
+
+      const data = await res.json();
+      setAvailable(data.questions || []);
+      setAvailTotal(data.total || 0);
+      setAvailTotalPages(data.totalPages || 1);
+      setAvailPage(data.page || page);
+    } catch (err) {
+      console.error("Failed to load questions:", err);
       setAvailable([]);
-      return;
+      setAvailTotal(0);
+      setAvailTotalPages(1);
+    } finally {
+      setLoading(false);
     }
-
-    const data = await res.json();
-    setAvailable(data.questions || []);
-  } catch (err) {
-    console.error("Failed to load questions:", err);
-    setAvailable([]);
-  } finally {
-    setLoading(false);
   }
-}
 
   async function handleAddQuestions() {
     if (selectedIds.length === 0) return;
@@ -87,6 +106,7 @@ async function loadAvailable() {
     );
   };
 
+  // Filter out already-added questions from current page
   const filteredAvailable = available.filter((q) => !currentIds.includes(q.id));
 
   return (
@@ -101,8 +121,9 @@ async function loadAvailable() {
         </div>
         <button
           onClick={() => {
-            setShowAdd(!showAdd);
-            if (!showAdd) loadAvailable();
+            const willShow = !showAdd;
+            setShowAdd(willShow);
+            if (willShow) loadAvailable({ page: 1 });
           }}
           className="bg-primary hover:bg-primary-hover text-white text-sm font-semibold px-4 py-2 rounded-lg flex items-center gap-2 cursor-pointer"
         >
@@ -131,16 +152,44 @@ async function loadAvailable() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && loadAvailable()}
+              onKeyDown={(e) => e.key === "Enter" && loadAvailable({ page: 1 })}
               placeholder="Search questions..."
               className="flex-1 px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
             />
             <button
-              onClick={loadAvailable}
+              onClick={() => loadAvailable({ page: 1 })}
               className="px-4 py-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-semibold cursor-pointer"
             >
               Search
             </button>
+          </div>
+
+          {/* Toolbar */}
+          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <span>Show:</span>
+              <select
+                value={availPerPage}
+                onChange={(e) => {
+                  const newPer = parseInt(e.target.value, 10);
+                  setAvailPerPage(newPer);
+                  loadAvailable({ page: 1, perPage: newPer });
+                }}
+                className="px-2 py-1 rounded-md border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium cursor-pointer"
+              >
+                {PER_PAGE_OPTIONS.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <span>per page</span>
+            </div>
+            {availTotal > 0 && (
+              <span className="text-xs text-gray-500">
+                {availTotal} questions available
+              </span>
+            )}
           </div>
 
           {loading ? (
@@ -151,7 +200,9 @@ async function loadAvailable() {
             <div className="p-8 text-center">
               <div className="text-4xl mb-2">🔍</div>
               <p className="text-sm text-gray-500">
-                No available questions.{" "}
+                {available.length === 0
+                  ? "No available questions."
+                  : "All questions on this page are already added."}{" "}
                 <Link
                   href="/admin/questions/new"
                   className="text-primary hover:underline"
@@ -162,11 +213,7 @@ async function loadAvailable() {
             </div>
           ) : (
             <>
-              <div className="text-xs text-gray-500 mb-2">
-                {filteredAvailable.length} questions available •{" "}
-                {selectedIds.length} selected
-              </div>
-              <div className="max-h-96 overflow-y-auto space-y-2 mb-3">
+              <div className="max-h-80 overflow-y-auto space-y-2 mb-3">
                 {filteredAvailable.map((q) => (
                   <label
                     key={q.id}
@@ -184,25 +231,52 @@ async function loadAvailable() {
                     />
                     <span className="text-lg">{getTypeIcon(q.type)}</span>
                     <div className="flex-1 min-w-0">
-                      {/* ✅ Available question text with LaTeX */}
                       <div className="text-sm font-medium line-clamp-2">
                         <LatexRenderer text={q.text} />
                       </div>
                       <div className="flex items-center gap-2 text-xs text-gray-500 mt-1">
                         <span
-                          className={`px-2 py-0.5 rounded-full ${getDifficultyClass(q.difficulty)}`}
+                          className={`px-2 py-0.5 rounded-full font-semibold ${getDifficultyClass(q.difficulty)}`}
                         >
                           {q.difficulty}
                         </span>
                         <span>
-                          {q.topic.chapter.subject.name} ›{" "}
-                          {q.topic.chapter.name} › {q.topic.name}
+                          {q.topic?.chapter?.subject?.name || "—"} ›{" "}
+                          {q.topic?.name || "—"}
                         </span>
                       </div>
                     </div>
                   </label>
                 ))}
               </div>
+
+              {/* Pagination controls */}
+              {availTotalPages > 1 && (
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-gray-100 dark:border-slate-800 mb-3">
+                  <div className="text-xs text-gray-500">
+                    Page {availPage} of {availTotalPages}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => loadAvailable({ page: availPage - 1 })}
+                      disabled={availPage <= 1 || loading}
+                      className="px-2.5 py-1 text-xs rounded-md border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      ← Prev
+                    </button>
+                    <span className="text-xs font-medium px-3 text-gray-600 dark:text-gray-300">
+                      {availPage} / {availTotalPages}
+                    </span>
+                    <button
+                      onClick={() => loadAvailable({ page: availPage + 1 })}
+                      disabled={availPage >= availTotalPages || loading}
+                      className="px-2.5 py-1 text-xs rounded-md border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      Next →
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {selectedIds.length > 0 && (
                 <div className="flex items-center justify-between gap-3 pt-3 border-t border-gray-200 dark:border-slate-700">
@@ -245,7 +319,7 @@ async function loadAvailable() {
           <button
             onClick={() => {
               setShowAdd(true);
-              loadAvailable();
+              loadAvailable({ page: 1 });
             }}
             className="bg-primary hover:bg-primary-hover text-white font-semibold px-5 py-2.5 rounded-xl cursor-pointer"
           >
@@ -268,13 +342,12 @@ async function loadAvailable() {
                   {getTypeIcon(q.type)}
                 </span>
                 <div className="flex-1 min-w-0">
-                  {/* ✅ Current question text with LaTeX */}
                   <div className="text-sm font-medium line-clamp-2">
                     <LatexRenderer text={q.text} />
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 mt-1">
                     <span
-                      className={`px-2 py-0.5 rounded-full ${getDifficultyClass(q.difficulty)}`}
+                      className={`px-2 py-0.5 rounded-full font-semibold ${getDifficultyClass(q.difficulty)}`}
                     >
                       {q.difficulty}
                     </span>
@@ -283,7 +356,8 @@ async function loadAvailable() {
                     </span>
                     <span>•</span>
                     <span>
-                      {q.topic.chapter.subject.name} › {q.topic.name}
+                      {q.topic?.chapter?.subject?.name || "—"} ›{" "}
+                      {q.topic?.name || "—"}
                     </span>
                   </div>
                 </div>

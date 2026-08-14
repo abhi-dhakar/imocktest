@@ -2,22 +2,41 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import TestsTable from "@/components/admin/TestsTable";
 
+const ALLOWED_PER_PAGE = [10, 20, 50, 100];
+const DEFAULT_PER_PAGE = 20;
+
 export default async function AdminTestsPage({ searchParams }) {
   const params = await searchParams;
 
+  // ── Pagination params ────────────────────────────
+  const rawPage = parseInt(params.page || "1", 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+
+  const rawPerPage = parseInt(params.perPage || `${DEFAULT_PER_PAGE}`, 10);
+  const perPage = ALLOWED_PER_PAGE.includes(rawPerPage)
+    ? rawPerPage
+    : DEFAULT_PER_PAGE;
+
+  const skip = (page - 1) * perPage;
+
+  // ── Filters ──────────────────────────────────────
   const filters = {
     ...(params.examId && { examId: params.examId }),
     ...(params.status && { status: params.status }),
     ...(params.accessType && { accessType: params.accessType }),
+    ...(params.testType && { testType: params.testType }),
     ...(params.search && {
       title: { contains: params.search, mode: "insensitive" },
     }),
   };
 
-  const [tests, exams, stats] = await Promise.all([
+  // ── Parallel queries ─────────────────────────────
+  const [tests, total, exams, stats, totalAllTests] = await Promise.all([
     db.test.findMany({
       where: filters,
       orderBy: [{ createdAt: "desc" }],
+      skip,
+      take: perPage,
       include: {
         exam: true,
         level: true,
@@ -29,6 +48,7 @@ export default async function AdminTestsPage({ searchParams }) {
         },
       },
     }),
+    db.test.count({ where: filters }),
     db.exam.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
@@ -38,6 +58,7 @@ export default async function AdminTestsPage({ searchParams }) {
       by: ["status"],
       _count: true,
     }),
+    db.test.count(),
   ]);
 
   const stats_map = stats.reduce((acc, s) => {
@@ -90,7 +111,7 @@ export default async function AdminTestsPage({ searchParams }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5">
           <div className="text-sm text-gray-500">Total Tests</div>
-          <div className="text-2xl font-extrabold mt-1">{tests.length}</div>
+          <div className="text-2xl font-extrabold mt-1">{totalAllTests}</div>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5">
           <div className="text-sm text-gray-500">Published</div>
@@ -112,7 +133,13 @@ export default async function AdminTestsPage({ searchParams }) {
         </div>
       </div>
 
-      <TestsTable tests={tests} exams={exams} />
+      <TestsTable
+        tests={tests}
+        total={total}
+        page={page}
+        perPage={perPage}
+        exams={exams}
+      />
     </div>
   );
 }
