@@ -4,7 +4,12 @@ import { useState, useEffect, useRef } from "react";
 import CloudinaryImage from "../CloudinaryImage";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { TEST_TYPES, ACCESS_TYPES } from "@/lib/constants";
+import {
+  TEST_TYPES,
+  ACCESS_TYPES,
+  getTestScopeFields,
+  testTypeNeedsScope,
+} from "@/lib/constants";
 
 function slugify(text) {
   return (
@@ -33,6 +38,11 @@ export default function TestForm({ test, exams }) {
     levelId: test?.levelId || "",
     testType: test?.testType || "FULL_MOCK",
     accessType: test?.accessType || "FREE",
+    // ── scope fields
+    subjectId: test?.subjectId || "",
+    chapterId: test?.chapterId || "",
+    topicId: test?.topicId || "",
+    // ──
     duration: test?.duration || 60,
     totalMarks: test?.totalMarks || 100,
     totalQuestions: test?.totalQuestions || 25,
@@ -44,9 +54,20 @@ export default function TestForm({ test, exams }) {
   });
 
   const [levels, setLevels] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [chapters, setChapters] = useState([]);
+  const [topics, setTopics] = useState([]);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // ── Which scope fields are required by current testType ──
+  const scopeFields = getTestScopeFields(formData.testType);
+  const showSubject = scopeFields.includes("subject");
+  const showChapter = scopeFields.includes("chapter");
+  const showTopic = scopeFields.includes("topic");
+
+  // ── Fetch levels when exam changes ─────────────────
   useEffect(() => {
     if (!formData.examId) {
       setLevels([]);
@@ -57,11 +78,88 @@ export default function TestForm({ test, exams }) {
       .then((d) => setLevels(d.levels || []));
   }, [formData.examId]);
 
+  // ── Fetch subjects when exam changes ───────────────
+  useEffect(() => {
+    if (!formData.examId) {
+      setSubjects([]);
+      return;
+    }
+    fetch(`/api/admin/exams/${formData.examId}/subjects`)
+      .then((r) => r.json())
+      .then((d) => setSubjects(d.subjects || []));
+  }, [formData.examId]);
+
+  // ── Fetch chapters when subject changes ────────────
+  useEffect(() => {
+    if (!formData.subjectId) {
+      setChapters([]);
+      return;
+    }
+    fetch(`/api/admin/subjects/${formData.subjectId}/chapters`)
+      .then((r) => r.json())
+      .then((d) => setChapters(d.chapters || []));
+  }, [formData.subjectId]);
+
+  // ── Fetch topics when chapter changes ──────────────
+  useEffect(() => {
+    if (!formData.chapterId) {
+      setTopics([]);
+      return;
+    }
+    fetch(`/api/admin/chapters/${formData.chapterId}/topics`)
+      .then((r) => r.json())
+      .then((d) => setTopics(d.topics || []));
+  }, [formData.chapterId]);
+
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (field === "title" && !isEdit) {
       setFormData((prev) => ({ ...prev, title: value, slug: slugify(value) }));
     }
+  };
+
+  // ── Reset scope when exam changes ──────────────────
+  const handleExamChange = (id) => {
+    setFormData((prev) => ({
+      ...prev,
+      examId: id,
+      levelId: "",
+      subjectId: "",
+      chapterId: "",
+      topicId: "",
+    }));
+  };
+
+  // ── Reset scope when testType changes ──────────────
+  const handleTestTypeChange = (newType) => {
+    const newScope = getTestScopeFields(newType);
+    setFormData((prev) => ({
+      ...prev,
+      testType: newType,
+      // Clear fields not needed by new scope
+      subjectId: newScope.includes("subject") ? prev.subjectId : "",
+      chapterId: newScope.includes("chapter") ? prev.chapterId : "",
+      topicId: newScope.includes("topic") ? prev.topicId : "",
+    }));
+  };
+
+  // ── Reset chapter/topic when subject changes ───────
+  const handleSubjectChange = (id) => {
+    setFormData((prev) => ({
+      ...prev,
+      subjectId: id,
+      chapterId: "",
+      topicId: "",
+    }));
+  };
+
+  // ── Reset topic when chapter changes ───────────────
+  const handleChapterChange = (id) => {
+    setFormData((prev) => ({
+      ...prev,
+      chapterId: id,
+      topicId: "",
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -73,22 +171,49 @@ export default function TestForm({ test, exams }) {
       return;
     }
 
+    // ── Scope validation ─────────────────────────
+    if (showSubject && !formData.subjectId) {
+      setError(
+        `Please select a subject for ${TEST_TYPES.find((t) => t.value === formData.testType)?.label}`,
+      );
+      return;
+    }
+    if (showChapter && !formData.chapterId) {
+      setError(
+        `Please select a chapter for ${TEST_TYPES.find((t) => t.value === formData.testType)?.label}`,
+      );
+      return;
+    }
+    if (showTopic && !formData.topicId) {
+      setError(
+        `Please select a topic for ${TEST_TYPES.find((t) => t.value === formData.testType)?.label}`,
+      );
+      return;
+    }
+
     setLoading(true);
 
     try {
       const url = isEdit ? `/api/admin/tests/${test.id}` : "/api/admin/tests";
       const method = isEdit ? "PATCH" : "POST";
 
+      // Only send scope fields required by current test type
+      const submitData = {
+        ...formData,
+        subjectId: showSubject ? formData.subjectId || null : null,
+        chapterId: showChapter ? formData.chapterId || null : null,
+        topicId: showTopic ? formData.topicId || null : null,
+      };
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(submitData),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
 
-      // Redirect to test details to add questions
       router.push(`/admin/tests/${data.test.id}`);
       router.refresh();
     } catch (err) {
@@ -174,10 +299,7 @@ export default function TestForm({ test, exams }) {
               <ExamDropdown
                 exams={exams}
                 selectedExamId={formData.examId}
-                onSelect={(id) => {
-                  handleChange("examId", id);
-                  handleChange("levelId", "");
-                }}
+                onSelect={handleExamChange}
               />
             </div>
 
@@ -194,7 +316,7 @@ export default function TestForm({ test, exams }) {
                 <option value="">No level (independent)</option>
                 {levels.map((l) => (
                   <option key={l.id} value={l.id}>
-                 Level {l.number} - {l.name}
+                    Level {l.number} - {l.name}
                   </option>
                 ))}
               </select>
@@ -221,18 +343,13 @@ export default function TestForm({ test, exams }) {
                 <button
                   key={t.value}
                   type="button"
-                  onClick={() => handleChange("testType", t.value)}
+                  onClick={() => handleTestTypeChange(t.value)}
                   className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
                     formData.testType === t.value
                       ? "border-primary bg-primary/5"
                       : "border-gray-200 dark:border-slate-800 hover:border-primary/50"
                   }`}
                 >
-                  {/* <img
-                    src={t.icon}
-                    alt={t.label}
-                    className="w-6 h-6 mb-1.5"
-                  /> */}
                   <div className="font-semibold text-sm">{t.label}</div>
                   <div className="text-xs text-gray-500 mt-0.5">
                     {t.description}
@@ -241,6 +358,98 @@ export default function TestForm({ test, exams }) {
               ))}
             </div>
           </div>
+
+          {/* ═══ Scope Selector (conditional) ═══ */}
+          {testTypeNeedsScope(formData.testType) && (
+            <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-sm font-semibold">Test Scope</span>
+                <span className="text-xs text-gray-500">
+                  Required for{" "}
+                  {TEST_TYPES.find((t) => t.value === formData.testType)?.label}
+                </span>
+              </div>
+
+              {!formData.examId && (
+                <div className="text-xs text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-950/20 border border-yellow-200 dark:border-yellow-900 rounded-lg px-3 py-2 mb-3">
+                  ⚠️ Please select an exam first
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* Subject */}
+                {showSubject && (
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">
+                      Subject <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={formData.subjectId}
+                      onChange={(e) => handleSubjectChange(e.target.value)}
+                      disabled={!formData.examId}
+                      className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm cursor-pointer disabled:opacity-50"
+                    >
+                      <option value="">Select subject</option>
+                      {subjects.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Chapter */}
+                {showChapter && (
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">
+                      Chapter <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={formData.chapterId}
+                      onChange={(e) => handleChapterChange(e.target.value)}
+                      disabled={!formData.subjectId}
+                      className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm cursor-pointer disabled:opacity-50"
+                    >
+                      <option value="">Select chapter</option>
+                      {chapters.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Topic */}
+                {showTopic && (
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">
+                      Topic <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={formData.topicId}
+                      onChange={(e) => handleChange("topicId", e.target.value)}
+                      disabled={!formData.chapterId}
+                      className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm cursor-pointer disabled:opacity-50"
+                    >
+                      <option value="">Select topic</option>
+                      {topics.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <p className="text-xs text-gray-400 mt-2">
+                💡 Only questions from this scope will be available when adding
+                questions to the test
+              </p>
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-semibold mb-2">Access</label>

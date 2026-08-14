@@ -183,6 +183,8 @@ model Subject {
   exam     Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
   chapters Chapter[]
 
+  tests    Test[]
+
   @@unique([examId, slug])
   @@map("subjects")
 }
@@ -198,6 +200,8 @@ model Chapter {
   subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   topics  Topic[]
 
+  tests    Test[]
+
   @@unique([subjectId, slug])
   @@map("chapters")
 }
@@ -212,6 +216,8 @@ model Topic {
 
   chapter   Chapter    @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   questions Question[]
+
+  tests    Test[]
 
   @@unique([chapterId, slug])
   @@map("topics")
@@ -281,6 +287,12 @@ model Test {
   instructions     String?
   examId           String
   levelId          String?
+
+  // ✅ NEW: scope fields
+  subjectId        String?
+  chapterId        String?
+  topicId          String?
+
   testType         TestType   @default(FULL_MOCK)
   accessType       AccessType @default(FREE)
   duration         Int
@@ -299,14 +311,26 @@ model Test {
 
   exam          Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
   level         Level?         @relation(fields: [levelId], references: [id], onDelete: SetNull)
+
+  // ✅ NEW: scope relations
+  subject       Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  chapter       Chapter?       @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  topic         Topic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
   testQuestions TestQuestion[]
   testAttempts  TestAttempt[]
 
   @@index([examId])
   @@index([levelId])
   @@index([status])
-  @@index([testType])    // ✅ Added - common filter
-  @@index([accessType])  // ✅ Added - common filter
+  @@index([testType])
+  @@index([accessType])
+
+  // ✅ NEW: scope indexes
+  @@index([subjectId])
+  @@index([chapterId])
+  @@index([topicId])
+
   @@map("tests")
 }
 

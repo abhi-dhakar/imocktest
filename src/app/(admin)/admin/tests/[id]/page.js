@@ -13,6 +13,9 @@ export default async function TestDetailPage({ params }) {
     include: {
       exam: true,
       level: true,
+      subject: true,
+      chapter: true,
+      topic: true,
       testQuestions: {
         orderBy: { order: "asc" },
         include: {
@@ -36,6 +39,15 @@ export default async function TestDetailPage({ params }) {
   if (!test) notFound();
 
   const testType = TEST_TYPES.find((t) => t.value === test.testType);
+
+  // Build scope breadcrumb
+  const scopeBreadcrumb = [
+    test.subject?.name,
+    test.chapter?.name,
+    test.topic?.name,
+  ]
+    .filter(Boolean)
+    .join(" › ");
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -83,6 +95,11 @@ export default async function TestDetailPage({ params }) {
                 {test.description}
               </p>
             )}
+            {scopeBreadcrumb && (
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                📂 Scope: <span className="font-medium">{scopeBreadcrumb}</span>
+              </p>
+            )}
           </div>
           <Link
             href={`/admin/tests/${test.id}/edit`}
@@ -97,10 +114,26 @@ export default async function TestDetailPage({ params }) {
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <InfoCard label="Exam" value={test.exam.name} icon={test.exam.icon} />
         <InfoCard label="Type" value={testType?.label} icon={testType?.icon} />
-        <InfoCard label="Duration" value={`${test.duration} min`} icon="/staticIcons/time-spend.webp" />
-        <InfoCard label="Questions" value={test.totalQuestions} icon="/staticIcons/question.webp" />
-        <InfoCard label="Marks" value={test.totalMarks} icon="/staticIcons/best-score.webp" />
-        <InfoCard label="Attempts" value={test._count.testAttempts} icon="/staticIcons/users.webp" />
+        <InfoCard
+          label="Duration"
+          value={`${test.duration} min`}
+          icon="/staticIcons/time-spend.webp"
+        />
+        <InfoCard
+          label="Questions"
+          value={test.totalQuestions}
+          icon="/staticIcons/question.webp"
+        />
+        <InfoCard
+          label="Marks"
+          value={test.totalMarks}
+          icon="/staticIcons/best-score.webp"
+        />
+        <InfoCard
+          label="Attempts"
+          value={test._count.testAttempts}
+          icon="/staticIcons/users.webp"
+        />
       </div>
 
       {/* Questions Manager */}

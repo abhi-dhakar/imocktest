@@ -26,40 +26,46 @@ export default function TestQuestionsManager({ test }) {
 
   const currentIds = test.testQuestions.map((tq) => tq.question.id);
 
-  async function loadAvailable({ page = 1, perPage = availPerPage } = {}) {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({
-        examId: test.examId,
-        page: page.toString(),
-        perPage: perPage.toString(),
-      });
-      if (search) params.set("search", search);
+async function loadAvailable({ page = 1, perPage = availPerPage } = {}) {
+  setLoading(true);
+  try {
+    const params = new URLSearchParams({
+      examId: test.examId,
+      page: page.toString(),
+      perPage: perPage.toString(),
+    });
 
-      const res = await fetch(`/api/admin/questions/available?${params}`);
+    // ── Send scope params if test is scoped ────────
+    if (test.subjectId) params.set("subjectId", test.subjectId);
+    if (test.chapterId) params.set("chapterId", test.chapterId);
+    if (test.topicId) params.set("topicId", test.topicId);
 
-      if (!res.ok) {
-        console.error("Response not OK:", res.status, res.statusText);
-        setAvailable([]);
-        setAvailTotal(0);
-        setAvailTotalPages(1);
-        return;
-      }
+    if (search) params.set("search", search);
 
-      const data = await res.json();
-      setAvailable(data.questions || []);
-      setAvailTotal(data.total || 0);
-      setAvailTotalPages(data.totalPages || 1);
-      setAvailPage(data.page || page);
-    } catch (err) {
-      console.error("Failed to load questions:", err);
+    const res = await fetch(`/api/admin/questions/available?${params}`);
+
+    if (!res.ok) {
+      console.error("Response not OK:", res.status, res.statusText);
       setAvailable([]);
       setAvailTotal(0);
       setAvailTotalPages(1);
-    } finally {
-      setLoading(false);
+      return;
     }
+
+    const data = await res.json();
+    setAvailable(data.questions || []);
+    setAvailTotal(data.total || 0);
+    setAvailTotalPages(data.totalPages || 1);
+    setAvailPage(data.page || page);
+  } catch (err) {
+    console.error("Failed to load questions:", err);
+    setAvailable([]);
+    setAvailTotal(0);
+    setAvailTotalPages(1);
+  } finally {
+    setLoading(false);
   }
+}
 
   async function handleAddQuestions() {
     if (selectedIds.length === 0) return;
@@ -117,6 +123,11 @@ export default function TestQuestionsManager({ test }) {
           <h3 className="font-bold">Questions in this test</h3>
           <p className="text-xs text-gray-500 mt-0.5">
             {test.testQuestions.length} of {test.totalQuestions} added
+            {(test.subjectId || test.chapterId || test.topicId) && (
+              <span className="ml-2 text-primary">
+                • Filtered to test scope
+              </span>
+            )}
           </p>
         </div>
         <button

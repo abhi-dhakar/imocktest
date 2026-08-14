@@ -12,6 +12,9 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
 
     const examId = searchParams.get("examId");
+    const subjectId = searchParams.get("subjectId");
+    const chapterId = searchParams.get("chapterId");
+    const topicId = searchParams.get("topicId");
     const search = searchParams.get("search");
 
     // ── Pagination ────────────────────────────────
@@ -28,12 +31,20 @@ export async function GET(request) {
 
     const skip = (page - 1) * perPage;
 
-    // ── Filters ───────────────────────────────────
+    // ── Scope-aware filter ───────────────────────
+    // Priority: topic > chapter > subject > exam
+    // Most specific wins
     const where = {
       isActive: true,
-      ...(examId && {
-        topic: { chapter: { subject: { examId } } },
-      }),
+      ...(topicId
+        ? { topicId }
+        : chapterId
+          ? { topic: { chapterId } }
+          : subjectId
+            ? { topic: { chapter: { subjectId } } }
+            : examId
+              ? { topic: { chapter: { subject: { examId } } } }
+              : {}),
       ...(search && {
         OR: [
           { text: { contains: search, mode: "insensitive" } },
