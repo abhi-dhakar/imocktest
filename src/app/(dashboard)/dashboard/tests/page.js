@@ -49,30 +49,9 @@ export default async function StudentTestsPage() {
       orderBy: { createdAt: "desc" },
       include: {
         _count: { select: { testQuestions: true, testAttempts: true } },
-        testQuestions: {
-          take: 1,
-          include: {
-            question: {
-              select: {
-                topic: {
-                  select: {
-                    id: true,
-                    name: true,
-                    chapter: {
-                      select: {
-                        id: true,
-                        name: true,
-                        subject: {
-                          select: { id: true, name: true },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
+        subject: { select: { id: true, name: true } },
+        chapter: { select: { id: true, name: true } },
+        topic: { select: { id: true, name: true } },
       },
     }),
     db.testAttempt.findMany({
