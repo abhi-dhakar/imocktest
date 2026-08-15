@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import ThemeToggle from "../ThemeToggle";
+import FullscreenToggle from "../FullscreenToggle";
 
 const navItems = [
   { label: "Overview", href: "/dashboard" },
@@ -212,6 +213,7 @@ export default function DashboardTopbar({ user }) {
 
         {/* Right */}
         <div className="flex items-center gap-2 sm:gap-3">
+          <FullscreenToggle />
           <ThemeToggle />
 
           {/* Notification Bell */}

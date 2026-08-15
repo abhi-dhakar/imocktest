@@ -8,6 +8,7 @@ import MobileMenu from "./MobileMenu";
 import UserMenu from "./UserMenu";
 import CloudinaryImage from "@/components/CloudinaryImage";
 import NavbarSearch from "./NavbarSearch";
+import FullscreenToggle from "./FullscreenToggle";
 import { useSession } from "@/lib/auth-client";
 
 const CATEGORY_ORDER = [
@@ -73,9 +74,13 @@ export default function NavbarClient({ exams = [] }) {
     <header className="sticky top-0 z-50 w-full border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900">
       <div className="max-w-7xl mx-auto h-14 px-4 sm:px-6 flex items-center relative">
         {/* ── LEFT ── */}
+        {/* ── LEFT ── */}
         <div className="flex items-center gap-14">
-          {/* Mobile: Hamburger (rendered by MobileMenu itself, md:hidden inside) */}
-          <MobileMenu exams={exams} />
+          {/* Mobile: Hamburger + Fullscreen (both md:hidden) */}
+          <div className="md:hidden flex items-center gap-1">
+            <MobileMenu exams={exams} />
+            <FullscreenToggle />
+          </div>
 
           {/* Desktop: Logo */}
           <Link href="/" className="hidden md:flex items-center gap-1">
@@ -242,11 +247,12 @@ export default function NavbarClient({ exams = [] }) {
 
         {/* ── RIGHT ── */}
         <div className="ml-auto flex items-center gap-2">
-          {/* Desktop: Search + Theme + User */}
+          {/* Desktop: Search + Fullscreen + Theme + User */}
           <div className="hidden md:flex items-center gap-3">
             <div className="w-44 lg:w-52 shrink-0">
               <NavbarSearch exams={exams} />
             </div>
+            <FullscreenToggle />
             <ThemeToggle />
             <UserMenu />
           </div>
