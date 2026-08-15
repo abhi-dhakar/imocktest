@@ -13,12 +13,8 @@ export default function TestsList({
   unlockedLevels,
   user,
   filter,
-  onFilterChange,
 }) {
   const [activeTab, setActiveTab] = useState("full_mock");
-  const [expandedLevels, setExpandedLevels] = useState(
-    new Set(levels.slice(0, 2).map((l) => l.id)),
-  );
 
   const [selectedSubjectId, setSelectedSubjectId] = useState(null);
   const [selectedChapterId, setSelectedChapterId] = useState(null);
@@ -34,7 +30,7 @@ export default function TestsList({
     return tests;
   };
 
-  // Categorize tests by testType
+  // Categorize tests by type
   const fullMockTests = allTests.filter((t) => t.testType === "FULL_MOCK");
   const pyqTests = allTests.filter((t) => t.testType === "PREVIOUS_YEAR");
   const sectionalTests = allTests.filter((t) => t.testType === "SECTIONAL");
@@ -81,21 +77,12 @@ export default function TestsList({
     setSelectedTopicId(null);
   };
 
-  const toggleLevel = (id) => {
-    const s = new Set(expandedLevels);
-    s.has(id) ? s.delete(id) : s.add(id);
-    setExpandedLevels(s);
-  };
-
-  // ✅ FIXED: Use scope IDs directly instead of title matching
-  const testsBySubjectId = (subjectId, testPool) =>
-    testPool.filter((t) => t.subjectId === subjectId);
-
-  const testsByChapterId = (chapterId, testPool) =>
-    testPool.filter((t) => t.chapterId === chapterId);
-
-  const testsByTopicId = (topicId, testPool) =>
-    testPool.filter((t) => t.topicId === topicId);
+  const testsBySubjectId = (subjectId, pool) =>
+    pool.filter((t) => t.subjectId === subjectId);
+  const testsByChapterId = (chapterId, pool) =>
+    pool.filter((t) => t.chapterId === chapterId);
+  const testsByTopicId = (topicId, pool) =>
+    pool.filter((t) => t.topicId === topicId);
 
   return (
     <div className="space-y-5">
@@ -129,45 +116,34 @@ export default function TestsList({
         ))}
       </div>
 
-      {/* FULL MOCK TAB */}
+      {/* FULL MOCK TAB — unified level-grouped structure */}
       {activeTab === "full_mock" && (
-        <FullMockSection
+        <LevelGroupedTests
+          tests={filterTests(fullMockTests)}
           levels={levels}
-          fullMockTests={fullMockTests}
-          userAttempts={userAttempts}
           unlockedLevels={unlockedLevels}
           attemptedIds={attemptedIds}
-          expandedLevels={expandedLevels}
-          toggleLevel={toggleLevel}
-          filterTests={filterTests}
-          filter={filter}
+          userAttempts={userAttempts}
           user={user}
+          emptyIcon="/staticIcons/test.webp"
+          emptyTitle="No Full Mock Tests"
+          emptyText="Full mock tests will appear here once added."
         />
       )}
 
-      {/* PYQ TAB */}
+      {/* PYQ TAB — grouped by level */}
       {activeTab === "pyq" && (
-        <>
-          {filterTests(pyqTests).length === 0 ? (
-            <EmptyState
-              icon="/staticIcons/exam.webp"
-              title="No PYQ Tests"
-              text="Previous year tests will appear here once added."
-            />
-          ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filterTests(pyqTests).map((test) => (
-                <TestCard
-                  key={test.id}
-                  test={test}
-                  isAttempted={attemptedIds.has(test.id)}
-                  userAttempt={userAttempts.find((a) => a.testId === test.id)}
-                  user={user}
-                />
-              ))}
-            </div>
-          )}
-        </>
+        <LevelGroupedTests
+          tests={filterTests(pyqTests)}
+          levels={levels}
+          unlockedLevels={unlockedLevels}
+          attemptedIds={attemptedIds}
+          userAttempts={userAttempts}
+          user={user}
+          emptyIcon="/staticIcons/exam.webp"
+          emptyTitle="No PYQ Tests"
+          emptyText="Previous year tests will appear here once added."
+        />
       )}
 
       {/* SUBJECT TAB */}
@@ -185,7 +161,6 @@ export default function TestsList({
                 Select a Subject
               </h2>
 
-              {/* Only show subjects that have SECTIONAL tests */}
               {(() => {
                 const subjectsWithTests = subjects.filter(
                   (s) => testsBySubjectId(s.id, sectionalTests).length > 0,
@@ -240,32 +215,19 @@ export default function TestsList({
               title={subjects.find((s) => s.id === selectedSubjectId)?.name}
               icon="/staticIcons/books.webp"
             >
-              {(() => {
-                const tests = filterTests(
+              <LevelGroupedTests
+                tests={filterTests(
                   testsBySubjectId(selectedSubjectId, sectionalTests),
-                );
-                return tests.length === 0 ? (
-                  <EmptyState
-                    icon="/staticIcons/books.webp"
-                    title="No Tests"
-                    text={`No ${filter !== "all" ? filter : ""} tests for this subject.`}
-                  />
-                ) : (
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {tests.map((test) => (
-                      <TestCard
-                        key={test.id}
-                        test={test}
-                        isAttempted={attemptedIds.has(test.id)}
-                        userAttempt={userAttempts.find(
-                          (a) => a.testId === test.id,
-                        )}
-                        user={user}
-                      />
-                    ))}
-                  </div>
-                );
-              })()}
+                )}
+                levels={levels}
+                unlockedLevels={unlockedLevels}
+                attemptedIds={attemptedIds}
+                userAttempts={userAttempts}
+                user={user}
+                emptyIcon="/staticIcons/books.webp"
+                emptyTitle="No Tests"
+                emptyText={`No ${filter !== "all" ? filter : ""} tests for this subject.`}
+              />
             </SelectedView>
           )}
         </>
@@ -277,7 +239,6 @@ export default function TestsList({
           {!selectedChapterId ? (
             <div className="space-y-6">
               {(() => {
-                // Only show subjects that have chapters with CHAPTER tests
                 const subjectsWithChapterTests = subjects.filter((subject) =>
                   subject.chapters.some(
                     (ch) => testsByChapterId(ch.id, chapterTests).length > 0,
@@ -368,32 +329,19 @@ export default function TestsList({
                   title={chapter?.name}
                   icon="/staticIcons/chapter.webp"
                 >
-                  {(() => {
-                    const tests = filterTests(
+                  <LevelGroupedTests
+                    tests={filterTests(
                       testsByChapterId(selectedChapterId, chapterTests),
-                    );
-                    return tests.length === 0 ? (
-                      <EmptyState
-                        icon="/staticIcons/chapter.webp"
-                        title="No Tests"
-                        text={`No ${filter !== "all" ? filter : ""} tests for this chapter.`}
-                      />
-                    ) : (
-                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {tests.map((test) => (
-                          <TestCard
-                            key={test.id}
-                            test={test}
-                            isAttempted={attemptedIds.has(test.id)}
-                            userAttempt={userAttempts.find(
-                              (a) => a.testId === test.id,
-                            )}
-                            user={user}
-                          />
-                        ))}
-                      </div>
-                    );
-                  })()}
+                    )}
+                    levels={levels}
+                    unlockedLevels={unlockedLevels}
+                    attemptedIds={attemptedIds}
+                    userAttempts={userAttempts}
+                    user={user}
+                    emptyIcon="/staticIcons/chapter.webp"
+                    emptyTitle="No Tests"
+                    emptyText={`No ${filter !== "all" ? filter : ""} tests for this chapter.`}
+                  />
                 </SelectedView>
               );
             })()
@@ -407,7 +355,6 @@ export default function TestsList({
           {!selectedTopicId ? (
             <div className="space-y-6">
               {(() => {
-                // Only show subjects that have topics with TOPIC tests
                 const subjectsWithTopicTests = subjects.filter((subject) =>
                   subject.chapters.some((ch) =>
                     ch.topics.some(
@@ -537,32 +484,19 @@ export default function TestsList({
                     parentChapter?.name,
                   ].filter(Boolean)}
                 >
-                  {(() => {
-                    const tests = filterTests(
+                  <LevelGroupedTests
+                    tests={filterTests(
                       testsByTopicId(selectedTopicId, topicTests),
-                    );
-                    return tests.length === 0 ? (
-                      <EmptyState
-                        icon="/staticIcons/topic.webp"
-                        title="No Tests"
-                        text={`No ${filter !== "all" ? filter : ""} tests for this topic.`}
-                      />
-                    ) : (
-                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {tests.map((test) => (
-                          <TestCard
-                            key={test.id}
-                            test={test}
-                            isAttempted={attemptedIds.has(test.id)}
-                            userAttempt={userAttempts.find(
-                              (a) => a.testId === test.id,
-                            )}
-                            user={user}
-                          />
-                        ))}
-                      </div>
-                    );
-                  })()}
+                    )}
+                    levels={levels}
+                    unlockedLevels={unlockedLevels}
+                    attemptedIds={attemptedIds}
+                    userAttempts={userAttempts}
+                    user={user}
+                    emptyIcon="/staticIcons/topic.webp"
+                    emptyTitle="No Tests"
+                    emptyText={`No ${filter !== "all" ? filter : ""} tests for this topic.`}
+                  />
                 </SelectedView>
               );
             })()
@@ -574,132 +508,172 @@ export default function TestsList({
 }
 
 // ═════════════════════════════════════════════════════════════
-// FULL MOCK SECTION (unchanged)
+// ✅ NEW: LevelGroupedTests
+// Groups a list of tests by level, respecting lock status
+// Used by Subject/Chapter/Topic/PYQ tabs
 // ═════════════════════════════════════════════════════════════
-function FullMockSection({
+function LevelGroupedTests({
+  tests,
   levels,
-  fullMockTests,
-  userAttempts,
   unlockedLevels,
   attemptedIds,
-  expandedLevels,
-  toggleLevel,
-  filterTests,
-  filter,
+  userAttempts,
   user,
+  emptyIcon,
+  emptyTitle,
+  emptyText,
 }) {
-  const levelTestIds = new Set(levels.flatMap((l) => l.tests.map((t) => t.id)));
-  const noLevelTests = fullMockTests.filter((t) => !levelTestIds.has(t.id));
+  // ✅ Track which levels are expanded (default: all collapsed)
+  const [expandedLevels, setExpandedLevels] = useState(new Set());
+  const [practiceExpanded, setPracticeExpanded] = useState(false);
 
-  if (levels.length === 0 && noLevelTests.length === 0) {
-    return (
-      <EmptyState
-        icon="/staticIcons/test.webp"
-        title="No Full Mock Tests"
-        text="Full mock tests will appear here once added."
-      />
-    );
+  const toggleLevel = (id) => {
+    setExpandedLevels((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  if (!tests || tests.length === 0) {
+    return <EmptyState icon={emptyIcon} title={emptyTitle} text={emptyText} />;
+  }
+
+  // Group tests by levelId
+  const grouped = new Map();
+  const noLevel = [];
+
+  for (const test of tests) {
+    if (test.levelId) {
+      if (!grouped.has(test.levelId)) grouped.set(test.levelId, []);
+      grouped.get(test.levelId).push(test);
+    } else {
+      noLevel.push(test);
+    }
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      {/* Level sections */}
       {levels.map((level) => {
+        const levelTests = grouped.get(level.id);
+        if (!levelTests || levelTests.length === 0) return null;
+
         const isUnlocked = unlockedLevels.has(level.id);
         const isPremiumLocked = level.isPremium && !user.isPremium;
         const isLocked = !isUnlocked || isPremiumLocked;
         const isExpanded = expandedLevels.has(level.id);
-        const levelFullMocks = level.tests.filter(
-          (t) => t.testType === "FULL_MOCK",
-        );
-        const filteredTests = filterTests(levelFullMocks);
-        const levelAttempts = userAttempts.filter((a) =>
-          levelFullMocks.some((t) => t.id === a.testId),
-        );
-        const levelProgress =
-          levelFullMocks.length > 0
-            ? Math.round((levelAttempts.length / levelFullMocks.length) * 100)
+        const doneCount = levelTests.filter((t) =>
+          attemptedIds.has(t.id),
+        ).length;
+        const progress =
+          levelTests.length > 0
+            ? Math.round((doneCount / levelTests.length) * 100)
             : 0;
-
-        if (levelFullMocks.length === 0) return null;
 
         return (
           <div
             key={level.id}
             className={`bg-white dark:bg-slate-900 border rounded-2xl overflow-hidden transition-all ${
               isLocked
-                ? "border-gray-200 dark:border-slate-800 opacity-60"
+                ? "border-gray-200 dark:border-slate-800 opacity-70"
                 : isExpanded
-                  ? "border-primary/50 shadow-lg shadow-primary/5"
+                  ? "border-primary/40 shadow-sm shadow-primary/5"
                   : "border-gray-200 dark:border-slate-800"
             }`}
           >
+            {/* Level header (clickable) */}
             <button
               onClick={() => !isLocked && toggleLevel(level.id)}
               disabled={isLocked}
-              className={`w-full p-5 flex items-center gap-4 text-left transition-colors ${
+              className={`w-full p-4 flex items-center gap-3 text-left transition-colors ${
                 isLocked
                   ? "cursor-not-allowed"
-                  : "hover:bg-gray-50 dark:hover:bg-slate-800/50 cursor-pointer"
+                  : "hover:bg-gray-50 dark:hover:bg-slate-800/40 cursor-pointer"
               }`}
             >
-              <div
-                className={`h-14 w-14 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden ${
-                  isLocked ? "bg-gray-100 dark:bg-slate-800" : "bg-primary/5"
-                }`}
-              >
-                {isLocked ? (
-                  <span className="text-3xl">🔒</span>
-                ) : (
+              {/* Badge (always shown) with lock overlay when locked */}
+              <div className="relative flex-shrink-0">
+                <div
+                  className={`h-11 w-11 rounded-xl flex items-center justify-center overflow-hidden ${
+                    isLocked
+                      ? "bg-gray-100 dark:bg-slate-800 "
+                      : "bg-primary/5"
+                  }`}
+                >
                   <CloudinaryImage
                     src={level.badge}
                     type="exam"
-                    width={48}
-                    height={48}
+                    width={36}
+                    height={36}
                     alt={level.name}
                   />
+                </div>
+
+                {/* Lock overlay at bottom-right corner */}
+                {isLocked && (
+                  <div className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 flex items-center justify-center shadow-sm">
+                    <svg
+                      className="h-3 w-3 text-gray-500"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2.5}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                      />
+                    </svg>
+                  </div>
                 )}
               </div>
 
+              {/* Info */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-heading text-lg font-bold">
+                  <h4 className="font-bold text-sm">
                     Level {level.number}: {level.name}
-                  </h3>
+                  </h4>
                   {level.isPremium && (
-                    <span className="text-xs font-bold bg-purple-100 dark:bg-purple-950/30 text-purple-700 dark:text-purple-400 px-2 py-0.5 rounded-full">
-                      ⭐ PREMIUM
+                    <span className="text-[10px] font-bold bg-purple-100 dark:bg-purple-950/30 text-purple-700 dark:text-purple-400 px-1.5 py-0.5 rounded-full">
+                      ⭐ PRO
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-gray-500 mt-1">
-                  {levelFullMocks.length} tests • {levelAttempts.length} done
+                <div className="text-xs text-gray-500 mt-0.5">
+                  {levelTests.length} tests • {doneCount} done
                 </div>
-                {!isLocked && levelFullMocks.length > 0 && (
-                  <div className="flex items-center gap-2 mt-2">
-                    <div className="flex-1 max-w-[200px] h-1.5 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                {!isLocked && levelTests.length > 0 && (
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <div className="flex-1 max-w-[180px] h-1 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div
                         className="h-full bg-primary rounded-full transition-all"
-                        style={{ width: `${levelProgress}%` }}
+                        style={{ width: `${progress}%` }}
                       />
                     </div>
-                    <span className="text-xs font-semibold text-primary">
-                      {levelProgress}%
+                    <span className="text-[11px] font-semibold text-primary">
+                      {progress}%
                     </span>
                   </div>
                 )}
                 {isLocked && (
-                  <div className="text-xs text-red-500 mt-1 font-medium">
+                  <div className="text-[11px] text-red-500 mt-1 font-medium">
                     {isPremiumLocked
                       ? "Upgrade to Premium to unlock"
                       : `Score ${level.minScoreToUnlock}%+ in previous level`}
                   </div>
                 )}
               </div>
-              {isLocked && isPremiumLocked ? (
+
+              {/* Right side: Upgrade button OR chevron */}
+              {isPremiumLocked ? (
                 <Link
                   href="/pricing"
                   onClick={(e) => e.stopPropagation()}
-                  className="text-xs bg-purple-600 hover:bg-purple-700 text-white font-semibold px-3 py-1.5 rounded-lg"
+                  className="text-xs bg-purple-600 hover:bg-purple-700 text-white font-semibold px-3 py-1.5 rounded-lg flex-shrink-0"
                 >
                   Upgrade
                 </Link>
@@ -708,66 +682,68 @@ function FullMockSection({
               ) : null}
             </button>
 
+            {/* Tests grid (only when expanded and unlocked) */}
             {isExpanded && !isLocked && (
-              <div className="border-t border-gray-100 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-800/20 p-4 sm:p-5">
-                {filteredTests.length === 0 ? (
-                  <div className="text-center py-6 text-sm text-gray-500">
-                    {filter === "all"
-                      ? "No tests in this level"
-                      : `No ${filter} tests`}
-                  </div>
-                ) : (
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {filteredTests.map((test) => (
-                      <TestCard
-                        key={test.id}
-                        test={test}
-                        isAttempted={attemptedIds.has(test.id)}
-                        userAttempt={userAttempts.find(
-                          (a) => a.testId === test.id,
-                        )}
-                        user={user}
-                      />
-                    ))}
-                  </div>
-                )}
+              <div className="border-t border-gray-100 dark:border-slate-800 bg-gray-50/40 dark:bg-slate-800/20 p-4">
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {levelTests.map((test) => (
+                    <TestCard
+                      key={test.id}
+                      test={test}
+                      isAttempted={attemptedIds.has(test.id)}
+                      userAttempt={userAttempts.find(
+                        (a) => a.testId === test.id,
+                      )}
+                      user={user}
+                      isLevelLocked={isLocked}
+                    />
+                  ))}
+                </div>
               </div>
             )}
           </div>
         );
       })}
 
-      {noLevelTests.length > 0 && (
+      {/* Practice (no-level) tests — also collapsible */}
+      {noLevel.length > 0 && (
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-          <div className="p-5 flex items-center gap-4">
-            <div className="h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center text-3xl">
+          <button
+            onClick={() => setPracticeExpanded((s) => !s)}
+            className="w-full p-4 flex items-center gap-3 text-left hover:bg-gray-50 dark:hover:bg-slate-800/40 cursor-pointer transition-colors"
+          >
+            <div className="h-11 w-11 rounded-xl bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center flex-shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/staticIcons/test.webp"
-                alt="Practice Mocks"
+                alt="Practice"
                 className="w-6 h-6"
               />
             </div>
-            <div>
-              <h3 className="font-heading text-lg font-bold">Practice Mocks</h3>
+            <div className="flex-1 min-w-0">
+              <h4 className="font-bold text-sm">Practice Tests</h4>
               <p className="text-xs text-gray-500 mt-0.5">
-                {noLevelTests.length} tests
+                {noLevel.length} tests • No level requirement
               </p>
             </div>
-          </div>
-          <div className="border-t border-gray-100 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-800/20 p-4 sm:p-5">
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filterTests(noLevelTests).map((test) => (
-                <TestCard
-                  key={test.id}
-                  test={test}
-                  isAttempted={attemptedIds.has(test.id)}
-                  userAttempt={userAttempts.find((a) => a.testId === test.id)}
-                  user={user}
-                />
-              ))}
+            <ChevronIcon isExpanded={practiceExpanded} />
+          </button>
+
+          {practiceExpanded && (
+            <div className="border-t border-gray-100 dark:border-slate-800 bg-gray-50/40 dark:bg-slate-800/20 p-4">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {noLevel.map((test) => (
+                  <TestCard
+                    key={test.id}
+                    test={test}
+                    isAttempted={attemptedIds.has(test.id)}
+                    userAttempt={userAttempts.find((a) => a.testId === test.id)}
+                    user={user}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>
@@ -775,7 +751,7 @@ function FullMockSection({
 }
 
 // ═════════════════════════════════════════════════════════════
-// SELECTION CARD (unchanged)
+// SELECTION CARD
 // ═════════════════════════════════════════════════════════════
 function SelectionCard({
   icon,
@@ -862,7 +838,7 @@ function SelectionCard({
 }
 
 // ═════════════════════════════════════════════════════════════
-// SELECTED VIEW (unchanged)
+// SELECTED VIEW
 // ═════════════════════════════════════════════════════════════
 function SelectedView({
   backLabel,
@@ -922,136 +898,454 @@ function SelectedView({
 }
 
 // ═════════════════════════════════════════════════════════════
-// TEST CARD (unchanged)
+// TEST CARD (now supports isLevelLocked prop)
 // ═════════════════════════════════════════════════════════════
-function TestCard({ test, isAttempted, userAttempt, user }) {
+function TestCard({
+  test,
+  isAttempted,
+  userAttempt,
+  user,
+  isLevelLocked = false,
+}) {
   const testType = TEST_TYPES.find((t) => t.value === test.testType);
-  const isPremiumLocked = test.accessType === "PREMIUM" && !user.isPremium;
+
+  const isPremiumLocked = test.accessType === "PREMIUM" && !user?.isPremium;
+
+  const isFullyLocked = isLevelLocked || isPremiumLocked;
+
   const scorePercent = userAttempt
-    ? Math.round((userAttempt.score / test.totalMarks) * 100)
+    ? Math.min(100, Math.round((userAttempt.score / test.totalMarks) * 100))
     : null;
-  const scoreBg =
-    scorePercent >= 80
-      ? "bg-green-500"
-      : scorePercent >= 60
-        ? "bg-yellow-500"
-        : "bg-red-500";
-  const scoreColor =
-    scorePercent >= 80
-      ? "text-green-600 dark:text-green-400"
-      : scorePercent >= 60
-        ? "text-yellow-600 dark:text-yellow-400"
-        : "text-red-600 dark:text-red-400";
+
+  const getScoreStyles = () => {
+    if (scorePercent >= 80) {
+      return {
+        text: "text-green-600 dark:text-green-400",
+        bar: "bg-green-500",
+        bg: "bg-green-50 dark:bg-green-950/20",
+        border: "border-green-100 dark:border-green-900/30",
+      };
+    }
+
+    if (scorePercent >= 60) {
+      return {
+        text: "text-amber-600 dark:text-amber-400",
+        bar: "bg-amber-500",
+        bg: "bg-amber-50 dark:bg-amber-950/20",
+        border: "border-amber-100 dark:border-amber-900/30",
+      };
+    }
+
+    return {
+      text: "text-red-600 dark:text-red-400",
+      bar: "bg-red-500",
+      bg: "bg-red-50 dark:bg-red-950/20",
+      border: "border-red-100 dark:border-red-900/30",
+    };
+  };
+
+  const scoreStyles = scorePercent !== null ? getScoreStyles() : null;
+
+  const categoryPath = [
+    test.subject?.name,
+    test.chapter?.name,
+    test.topic?.name,
+  ]
+    .filter(Boolean)
+    .join(" • ");
 
   return (
     <div
-      className={`bg-white dark:bg-slate-900 border rounded-2xl overflow-hidden transition-all hover:shadow-md group ${
-        isAttempted
-          ? "border-green-200 dark:border-green-900/50"
-          : isPremiumLocked
-            ? "border-purple-200 dark:border-purple-900/50 opacity-80"
-            : "border-gray-200 dark:border-slate-700 hover:border-primary/50"
-      }`}
+      className={`
+    group relative flex h-full flex-col overflow-hidden
+    rounded-2xl border
+    bg-white dark:bg-slate-900
+    transition-all duration-300
+    ${
+      isFullyLocked
+        ? "border-gray-200 dark:border-slate-800"
+        : isAttempted
+          ? "border-green-200 dark:border-green-900/40"
+          : "border-gray-200 dark:border-slate-700"
+    }
+    ${
+      !isFullyLocked
+        ? "hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5"
+        : "opacity-85"
+    }
+  `}
     >
-      <div
-        className={`h-1 ${isAttempted ? scoreBg : isPremiumLocked ? "bg-purple-500" : "bg-primary"}`}
-      />
-      <div className="p-4">
-        <div className="flex items-start justify-between gap-2 mb-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap mb-1">
+      <div className="flex flex-1 flex-col p-5">
+        {/* ================= HEADER ================= */}
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            {/* Type + Status */}
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span
+                className="
+                  inline-flex items-center
+                  rounded-md
+                  bg-primary/10
+                  px-2 py-1
+                  text-[10px]
+                  font-bold
+                  uppercase
+                  tracking-wide
+                  text-primary
+                "
+              >
+                {testType?.label || test.testType}
+              </span>
+
               {test.accessType === "PREMIUM" && (
-                <span className="text-[10px] font-bold bg-purple-100 dark:bg-purple-950/30 text-purple-700 dark:text-purple-400 px-1.5 py-0.5 rounded-full">
-                  ⭐ PRO
+                <span
+                  className="
+                    inline-flex items-center gap-1
+                    rounded-md
+                    bg-purple-100
+                    px-2 py-1
+                    text-[10px]
+                    font-bold
+                    uppercase
+                    tracking-wide
+                    text-purple-700
+                    dark:bg-purple-950/40
+                    dark:text-purple-400
+                  "
+                >
+                  <span>✦</span>
+                  PRO
                 </span>
               )}
+
               {isAttempted && (
-                <span className="text-[10px] font-bold bg-green-100 dark:bg-green-950/30 text-green-700 dark:text-green-400 px-1.5 py-0.5 rounded-full">
-                  ✓ Done
+                <span
+                  className="
+                    inline-flex items-center gap-1
+                    rounded-md
+                    bg-green-100
+                    px-2 py-1
+                    text-[10px]
+                    font-bold
+                    text-green-700
+                    dark:bg-green-950/30
+                    dark:text-green-400
+                  "
+                >
+                  <span>✓</span>
+                  Attempted
+                </span>
+              )}
+
+              {isLevelLocked && !isPremiumLocked && (
+                <span
+                  className="
+                    inline-flex items-center gap-1
+                    rounded-md
+                    bg-gray-100
+                    px-2 py-1
+                    text-[10px]
+                    font-bold
+                    text-gray-500
+                    dark:bg-slate-800
+                    dark:text-gray-400
+                  "
+                >
+                  <span>🔒</span>
+                  Locked
                 </span>
               )}
             </div>
-            <h4 className="font-bold text-sm group-hover:text-primary transition-colors line-clamp-2">
+
+            {/* Title */}
+            <h3
+              className="
+                line-clamp-2
+                text-base
+                font-bold
+                leading-6
+                text-gray-900
+                transition-colors
+                group-hover:text-primary
+                dark:text-white
+              "
+            >
               {test.title}
-            </h4>
-            {/* Show scope path if available */}
-            {(test.subject || test.chapter || test.topic) && (
-              <p className="text-[10px] text-gray-400 mt-0.5 line-clamp-1">
-                {[test.subject?.name, test.chapter?.name, test.topic?.name]
-                  .filter(Boolean)
-                  .join(" › ")}
+            </h3>
+
+            {/* Subject / Chapter / Topic */}
+            {categoryPath && (
+              <p
+                className="
+                  mt-2
+                  line-clamp-1
+                  text-xs
+                  font-medium
+                  text-gray-400
+                  dark:text-gray-500
+                "
+              >
+                {categoryPath}
               </p>
             )}
           </div>
-          <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg flex-shrink-0">
+
+          {/* Test Icon */}
+          <div
+            className="
+              flex h-11 w-11
+              flex-shrink-0
+              items-center justify-center
+              overflow-hidden
+              rounded-xl
+              bg-primary/10
+              ring-1 ring-primary/10
+              transition-transform
+              duration-300
+              group-hover:scale-105
+            "
+          >
             {testType?.icon ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
-                src={testType.icon}
+                src="/staticIcons/test.webp"
                 alt={testType.label}
                 className="h-full w-full object-cover"
               />
             ) : (
-              "📝"
+              <span className="text-xl">📝</span>
             )}
           </div>
         </div>
 
-        <div className="text-[11px] text-gray-500 mb-3">
-          {testType?.label || test.testType}
+        {/* ================= STATS ================= */}
+        <div
+          className="
+            mt-5
+            grid
+            grid-cols-3
+            divide-x
+            divide-gray-200
+            overflow-hidden
+            rounded-xl
+            border
+            border-gray-100
+            bg-gray-50
+            dark:divide-slate-700
+            dark:border-slate-800
+            dark:bg-slate-800/40
+          "
+        >
+          <TestStat value={test._count.testQuestions} label="Questions" />
+
+          <TestStat value={`${test.duration}`} label="Minutes" />
+
+          <TestStat value={test.totalMarks} label="Marks" />
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5 mb-3">
-          <StatPill label="Qs" value={test._count.testQuestions} />
-          <StatPill label="Min" value={test.duration} />
-          <StatPill label="Marks" value={test.totalMarks} />
-        </div>
+        {/* ================= SCORE ================= */}
+        {userAttempt && scoreStyles && (
+          <div
+            className={`
+              mt-4
+              rounded-xl
+              border
+              p-3
+              ${scoreStyles.bg}
+              ${scoreStyles.border}
+            `}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Your Score
+                </p>
 
-        {userAttempt && (
-          <div className="mb-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl p-2.5">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[10px] text-gray-500 font-semibold uppercase">
-                Your Score
-              </span>
-              <span className={`text-xs font-extrabold ${scoreColor}`}>
-                {userAttempt.score}/{test.totalMarks} ({scorePercent}%)
-              </span>
-            </div>
-            <div className="h-1.5 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                <p
+                  className={`
+                    mt-0.5
+                    text-lg
+                    font-extrabold
+                    ${scoreStyles.text}
+                  `}
+                >
+                  {userAttempt.score}
+                  <span className="mx-1 text-sm font-medium text-gray-400">
+                    /
+                  </span>
+                  {test.totalMarks}
+                </p>
+              </div>
+
               <div
-                className={`h-full ${scoreBg} rounded-full transition-all`}
-                style={{ width: `${scorePercent}%` }}
+                className={`
+                  flex h-10 w-10
+                  items-center justify-center
+                  rounded-full
+                  border-4
+                  border-white
+                  bg-white
+                  text-xs
+                  font-extrabold
+                  shadow-sm
+                  dark:border-slate-800
+                  dark:bg-slate-900
+                  ${scoreStyles.text}
+                `}
+              >
+                {scorePercent}%
+              </div>
+            </div>
+
+            {/* Progress */}
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-slate-700">
+              <div
+                className={`h-full rounded-full ${scoreStyles.bar} transition-all duration-500`}
+                style={{
+                  width: `${scorePercent}%`,
+                }}
               />
             </div>
           </div>
         )}
 
+        {/* ================= ATTEMPTS ================= */}
         {test._count.testAttempts > 0 && (
-          <div className="flex items-center gap-1 text-[11px] text-gray-400 mb-3">
-            👥 {test._count.testAttempts} attempted
+          <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-gray-400 dark:text-gray-500">
+            <svg
+              className="h-3.5 w-3.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            {test._count.testAttempts.toLocaleString()} students attempted
           </div>
         )}
 
-        {isPremiumLocked ? (
-          <Link
-            href="/pricing"
-            className="w-full block text-center bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 rounded-xl text-xs transition-colors"
-          >
-            🔒 Upgrade to Premium
-          </Link>
-        ) : (
-          <Link
-            href={`/dashboard/tests/${test.id}`}
-            className={`w-full block text-center font-bold py-2 rounded-xl text-xs transition-all ${
-              isAttempted
-                ? "bg-gray-100 dark:bg-slate-800 hover:bg-primary hover:text-white text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-slate-700"
-                : "bg-primary hover:bg-primary-hover text-white shadow-md shadow-primary/20"
-            }`}
-          >
-            {isAttempted ? "Retake Test →" : "Start Test →"}
-          </Link>
-        )}
+        {/* ================= CTA ================= */}
+        <div className="mt-auto pt-5">
+          {isPremiumLocked ? (
+            <Link
+              href="/pricing"
+              className="
+                flex w-full
+                items-center justify-center gap-2
+                rounded-xl
+                bg-purple-600
+                px-4 py-3
+                text-xs
+                font-bold
+                text-white
+                shadow-sm
+                transition-all
+                hover:bg-purple-700
+                hover:shadow-md
+              "
+            >
+              <span>✦</span>
+              Unlock with Premium
+            </Link>
+          ) : isLevelLocked ? (
+            <button
+              disabled
+              className="
+                flex w-full
+                cursor-not-allowed
+                items-center justify-center gap-2
+                rounded-xl
+                bg-gray-100
+                px-4 py-3
+                text-xs
+                font-bold
+                text-gray-400
+                dark:bg-slate-800
+                dark:text-gray-500
+              "
+            >
+              <span>🔒</span>
+              Complete Previous Level
+            </button>
+          ) : (
+            <Link
+              href={`/dashboard/tests/${test.id}`}
+              className={`
+                flex w-full
+                items-center justify-center gap-2
+                rounded-xl
+                px-4 py-3
+                text-xs
+                font-bold
+                transition-all
+                ${
+                  isAttempted
+                    ? `
+                      border
+                      border-gray-200
+                      bg-gray-50
+                      text-gray-700
+                      hover:border-primary
+                      hover:bg-primary
+                      hover:text-white
+                      dark:border-slate-700
+                      dark:bg-slate-800
+                      dark:text-gray-300
+                      dark:hover:border-primary
+                      dark:hover:bg-primary
+                      dark:hover:text-white
+                    `
+                    : `
+                      bg-primary
+                      text-white
+                      shadow-md
+                      shadow-primary/20
+                      hover:-translate-y-0.5
+                      hover:bg-primary-hover
+                      hover:shadow-lg
+                    `
+                }
+              `}
+            >
+              {isAttempted ? (
+                <>
+                  Retake Test
+                  <span className="transition-transform group-hover:translate-x-1">
+                    →
+                  </span>
+                </>
+              ) : (
+                <>
+                  Start Test
+                  <span className="transition-transform group-hover:translate-x-1">
+                    →
+                  </span>
+                </>
+              )}
+            </Link>
+          )}
+        </div>
       </div>
+    </div>
+  );
+}
+
+/* ==================== STAT COMPONENT ==================== */
+
+function TestStat({ value, label }) {
+  return (
+    <div className="flex flex-col items-center justify-center px-2 py-3">
+      <span className="text-sm font-extrabold text-gray-900 dark:text-white">
+        {value}
+      </span>
+
+      <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+        {label}
+      </span>
     </div>
   );
 }
@@ -1085,7 +1379,9 @@ function EmptyState({ icon, title, text }) {
 function ChevronIcon({ isExpanded }) {
   return (
     <svg
-      className={`h-5 w-5 text-gray-400 transition-transform flex-shrink-0 ${isExpanded ? "rotate-180" : ""}`}
+      className={`h-5 w-5 text-gray-400 transition-transform flex-shrink-0 ${
+        isExpanded ? "rotate-180" : ""
+      }`}
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"

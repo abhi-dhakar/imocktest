@@ -15,12 +15,101 @@ const navItems = [
   { label: "Profile", href: "/dashboard/profile" },
   { label: "Settings", href: "/dashboard/settings" },
 ];
+const pageDialogs = {
+  "/dashboard": [
+    "Aaj padhne nahi, competition ki neend udaane aaye ho? {name}",
+    "Syllabus sabka complete hai... rank kiski hai? {name}",
+    "Kal se padhunga bolte-bolte kitne kal nikal gaye? {name}",
+    "Motivation ka wait karoge {name} ya mock doge?",
+    "Aaj ka excuse kya hai, {name}?",
+    "Topper banna hai {name} ya topper ki reel dekhni hai?",
+    "Phone scroll karne ka time hai, mock dene ka nahi? {name}",
+    "Aaj excuses nahi, numbers bolenge. {name}",
+    "Competition soch raha hai tu bhi padh raha hai... prove it. {name} yaar",
+    "Rank sapne mein nahi, attempts mein banti hai. {name}",
+  ],
 
+  "/dashboard/tests": [
+    "Aaj test phod denge, {name}!",
+    "Paper tough hai? Perfect. Easy paper se rank nahi banti. {name}",
+    "Timer chalega... ab dekhte hain dimaag kitna tez hai.",
+    "Google band. Guessing band. Ab asli preparation.",
+    "Question dekh ke bhaagna allowed nahi hai. {name}",
+    "Marks kam aaye toh paper ko blame mat karna. {name}",
+    "Test do... tab pata chalega preparation kitni real hai. {name}",
+    "Syllabus yaad hai? Chalo ab questions bhi yaad rakhna. {name}",
+    "Aaj score nahi, apna previous score todna hai. {name}",
+    "Rank chahiye? Pehle timer ke saamne baitho. {name}",
+    "Easy questions pe hero sab bante hain. Hard questions lao. {name}",
+    "Mock test hai, mood test nahi. Start karo. {name}",
+  ],
+
+  "/dashboard/attempts": [
+    "Purane attempts khol... sach saamne hai. {name}",
+    "Kitni baar same mistake karoge, {name}?",
+    "Galti hui? Good. Repeat hui? Problem.",
+    "Score se zyada dangerous hoti hai repeat mistake.",
+    "Yahan excuses ka post-mortem hota hai.",
+    "Previous attempt tumhara enemy nahi, feedback hai.",
+    "Jo question kal galat hua tha... aaj bhi galat hai kya? {name}",
+    "Attempt history kholne ki himmat hai? {name}",
+    "Marks bhool jao. Dekho marks gaye kahan. {name}",
+    "Har failed attempt mein next rank chhupi hai. {name}",
+  ],
+
+  "/dashboard/analytics": [
+    "Numbers jhooth nahi bolte, {name}. Tum bol sakte ho.",
+    "Data bol raha hai... ab excuses mat bolna.",
+    "Score kam hai? Graph ko gaali dene se nahi badhega.",
+    "Weak chapter mil gaya? Ab bachke kahan jaoge? {name}",
+    "Analytics dekhne aaye ho ya reality check lene? {name}",
+    "Yahan feelings nahi, percentages matter karte hain.",
+    "Topper aur tumhare beech ka gap yahin dikhega. {name}",
+    "Data uncomfortable hai? Good. Improvement wahi se start hoti hai.",
+    "Jo measure nahi karte, woh improve bhi nahi karte.",
+    "Graph neeche hai? Koi baat nahi. Ab direction upar rakho.",
+  ],
+
+  "/dashboard/leaderboard": [
+    "Rank lene aaye ho ya doosron ki rank dekhne? {name}",
+    "Leaderboard mein naam chahiye, screenshot nahi. {name}",
+    "Upar wala bhi kabhi tumhari jagah tha. {name}",
+    "Kisi aur ka rank dekh ke jealous? Good. Ab beat karo. {name}",
+    "Competition strong hai... excuses usse bhi strong hain.",
+    "Rank tumhara wait nahi kar rahi.",
+    "Top 10 dekh liya? Ab apna naam dhoondo. {name}",
+    "Leaderboard scroll karna easy hai. Climb karna nahi.",
+    "Kisi ko beat karna hai? Pehle khud ko beat karo. {name}",
+    "Aaj unka naam hai. Kal tumhara ho sakta hai. {name}",
+    "Rank screenshot karne se rank improve nahi hoti. {name}",
+  ],
+
+  "/dashboard/profile": [
+    "Profile toh set hai... preparation kaisi chal rahi hai, {name}?",
+    "Bio se nahi, score se impression padega.",
+    "Naam toh sabka hota hai. Leaderboard pe naam banana hai.",
+    "Profile strong. Preparation stronger.",
+    "Tumhara next version yahin se start hota hai.",
+    "DP change karne se rank nahi badlegi. Mock do.",
+    "Identity ready hai. Ab result bhi legendary hona chahiye.",
+  ],
+
+  "/dashboard/settings": [
+    "Settings set? Ab excuses bhi set kar do. {name}",
+    "System ready hai. Ab performance ka number hai.",
+    "Theme dark hai, preparation bhi serious honi chahiye. {name}",
+    "Settings change karte rahoge ya score bhi change karoge? {name}",
+    "Sab customize kar liya? Ab test customize nahi hoga. {name}",
+    "Setup perfect hai. Ab execution dikhao. {name}",
+  ],
+};
 export default function DashboardTopbar({ user }) {
   const router = useRouter();
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [dialog, setDialog] = useState("");
+
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -32,6 +121,25 @@ export default function DashboardTopbar({ user }) {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    const firstName = user.name?.split(" ")[0] || "Champion";
+
+    const page =
+      Object.keys(pageDialogs).find((href) => {
+        if (href === "/dashboard") {
+          return pathname === href;
+        }
+
+        return pathname.startsWith(href);
+      }) || "/dashboard";
+
+    const dialogs = pageDialogs[page];
+
+    const randomDialog = dialogs[Math.floor(Math.random() * dialogs.length)];
+
+    setDialog(randomDialog.replace("{name}", firstName));
+  }, [pathname, user.name]);
 
   const handleLogout = async () => {
     await authClient.signOut();
@@ -55,7 +163,7 @@ export default function DashboardTopbar({ user }) {
 
   return (
     <>
-      <header className="h-16 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-30">
+      <header className="h-14 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-30">
         {/* Left */}
         <div className="flex items-center gap-3">
           {/* Mobile Hamburger */}
@@ -88,9 +196,17 @@ export default function DashboardTopbar({ user }) {
             </span>
           </Link>
 
-          {/* Desktop Welcome */}
-          <h2 className="hidden lg:block font-semibold text-lg">
-            Welcome back, {user.name?.split(" ")[0]} 👋
+          {/* Desktop Dynamic Dialog */}
+          <h2
+            key={pathname}
+            className="
+    hidden lg:block
+    text-md font-semibold
+    text-gray-700 dark:text-gray-300
+    animate-headline
+  "
+          >
+            {dialog}
           </h2>
         </div>
 
@@ -203,7 +319,7 @@ export default function DashboardTopbar({ user }) {
           />
           <aside className="lg:hidden fixed top-0 left-0 z-50 h-screen w-64 bg-white dark:bg-slate-900 border-r border-gray-200 dark:border-slate-800 flex flex-col">
             {/* Logo + Close */}
-            <div className="h-16 flex items-center justify-between px-6 border-b border-gray-100 dark:border-slate-800">
+            <div className="h-14 flex items-center justify-between px-6 border-b border-gray-100 dark:border-slate-800">
               <Link
                 href="/"
                 onClick={() => setMobileMenuOpen(false)}

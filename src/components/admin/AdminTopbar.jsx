@@ -58,7 +58,7 @@ export default function AdminTopbar({ user }) {
 
   return (
     <>
-      <header className="h-16 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-30">
+      <header className="h-14 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-30">
         {/* Left */}
         <div className="flex items-center gap-3">
           {/* Mobile Hamburger */}
@@ -179,7 +179,7 @@ export default function AdminTopbar({ user }) {
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="lg:hidden fixed top-0 left-0 z-50 h-screen w-64 bg-white dark:bg-slate-900 border-r border-gray-200 dark:border-slate-800 flex flex-col">
-            <div className="h-16 flex items-center justify-between px-6 border-b border-gray-100 dark:border-slate-800">
+            <div className="h-14 flex items-center justify-between px-6 border-b border-gray-100 dark:border-slate-800">
               <Link
                 href="/"
                 onClick={() => setMobileMenuOpen(false)}

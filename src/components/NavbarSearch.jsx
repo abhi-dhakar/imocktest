@@ -67,7 +67,10 @@ export default function NavbarSearch({ exams = [] }) {
   };
 
   return (
-    <div className="relative w-full max-w-xs sm:max-w-sm lg:max-w-md" ref={containerRef}>
+    <div
+      className="relative w-full max-w-xs sm:max-w-sm lg:max-w-md"
+      ref={containerRef}
+    >
       <form onSubmit={handleSubmit} className="relative">
         <div className="relative flex items-center">
           <input
@@ -79,7 +82,29 @@ export default function NavbarSearch({ exams = [] }) {
             }}
             onFocus={() => setIsOpen(true)}
             placeholder="Search exams..."
-            className="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm rounded-full border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/80 text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-slate-900 transition-all"
+            className="
+    w-full
+    pl-9
+    pr-8
+    py-3
+    md:py-2
+    md:text-xs
+    text-sm
+    rounded-full
+    border
+    border-gray-300
+    dark:border-slate-700
+    bg-gray-50
+    dark:bg-slate-800/80
+    text-gray-900
+    dark:text-gray-100
+    placeholder-gray-400
+    focus:outline-none
+    focus:border-primary
+    focus:bg-white
+    dark:focus:bg-slate-900
+    transition-all
+  "
           />
 
           {/* Search Icon */}
@@ -109,8 +134,18 @@ export default function NavbarSearch({ exams = [] }) {
               }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
             >
-              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <svg
+                className="h-3.5 w-3.5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
               </svg>
             </button>
           )}

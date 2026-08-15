@@ -70,9 +70,8 @@ export default function NavbarClient({ exams = [] }) {
     : "U";
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-gray-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto h-16 px-4 sm:px-6 flex items-center relative">
-
+    <header className="sticky top-0 z-50 w-full border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div className="max-w-7xl mx-auto h-14 px-4 sm:px-6 flex items-center relative">
         {/* ── LEFT ── */}
         <div className="flex items-center gap-14">
           {/* Mobile: Hamburger (rendered by MobileMenu itself, md:hidden inside) */}
@@ -205,15 +204,24 @@ export default function NavbarClient({ exams = [] }) {
               </div>
             </div>
 
-            <Link href="/leaderboard" className="hover:text-primary transition-colors">
+            <Link
+              href="/leaderboard"
+              className="hover:text-primary transition-colors"
+            >
               Leaderboard
             </Link>
 
-            <Link href="/dashboard" className="hover:text-primary transition-colors">
+            <Link
+              href="/dashboard"
+              className="hover:text-primary transition-colors"
+            >
               Dashboard
             </Link>
 
-            <Link href="/pricing" className="hover:text-primary transition-colors">
+            <Link
+              href="/pricing"
+              className="hover:text-primary transition-colors"
+            >
               Pricing
             </Link>
           </nav>
@@ -276,7 +284,6 @@ export default function NavbarClient({ exams = [] }) {
           </div>
         </div>
       </div>
-
     </header>
   );
 }
