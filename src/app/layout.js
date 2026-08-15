@@ -1,5 +1,6 @@
 import "./globals.css";
 import { Inter, Sora } from "next/font/google";
+import PublicBottomNav from "@/components/PublicBottomNav";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -28,7 +29,12 @@ export default function RootLayout({ children }) {
       suppressHydrationWarning
       className={`${inter.variable} ${sora.variable}`}
     >
-      <body className="font-sans subpixel-antialiased">{children}</body>
+      <body className="font-sans subpixel-antialiased">
+        {children}
+
+        {/* ✅ Public bottom nav — auto-hides on dashboard/admin/auth pages */}
+        <PublicBottomNav />
+      </body>
     </html>
   );
 }
