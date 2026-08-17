@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { verifyWebhookSignature, fetchRazorpayPayment } from "@/lib/razorpay";
+import { verifyWebhookSignature } from "@/lib/razorpay";
+import { sendPaymentReceiptEmail } from "@/lib/email";
 
-// Razorpay sends raw body — we must disable body parsing
-// In App Router, we read raw text manually
 export async function POST(request) {
   try {
     // ── Read raw body + signature ──────────────────────────────────────────
@@ -18,10 +17,7 @@ export async function POST(request) {
     // ── Verify webhook signature ───────────────────────────────────────────
     let isValid = false;
     try {
-      isValid = verifyWebhookSignature({
-        body: rawBody,
-        signature,
-      });
+      isValid = verifyWebhookSignature({ body: rawBody, signature });
     } catch (err) {
       console.error("Webhook signature error:", err);
       return NextResponse.json(
@@ -95,7 +91,7 @@ async function handlePaymentCaptured(razorpayPayment) {
     return;
   }
 
-  // ── Activate premium ─────────────────────────────────────────────────
+  // ── Activate premium ───────────────────────────────────────────────────
   const durationDays = payment.plan?.durationDays || 30;
   const now = new Date();
 
@@ -110,6 +106,7 @@ async function handlePaymentCaptured(razorpayPayment) {
   const newPremiumUntil = new Date(baseDate);
   newPremiumUntil.setDate(newPremiumUntil.getDate() + durationDays);
 
+  // ── Transaction ────────────────────────────────────────────────────────
   await db.$transaction(async (tx) => {
     // 1. Update payment
     await tx.payment.update({
@@ -141,6 +138,43 @@ async function handlePaymentCaptured(razorpayPayment) {
   console.log(
     `Webhook: payment ${payment.id} → PAID, user ${payment.userId} premium until ${newPremiumUntil.toISOString()}`,
   );
+
+  // ── Send receipt email (only if verify route hasn't already sent it) ───
+  // Re-fetch to get latest emailSent flag set by verify route
+  const freshPayment = await db.payment.findUnique({
+    where: { id: payment.id },
+    select: { emailSent: true },
+  });
+
+  if (!freshPayment?.emailSent) {
+    const emailSent = await sendPaymentReceiptEmail({
+      to: payment.user.email,
+      name: payment.user.name,
+      planName: payment.plan?.name || "Premium",
+      durationDays,
+      amount: payment.amount,
+      originalAmount: payment.originalAmount,
+      discountAmount: payment.discountAmount || 0,
+      couponCode: payment.metadata?.couponCode || null,
+      razorpayPaymentId: paymentId,
+      razorpayOrderId: orderId,
+      premiumUntil: newPremiumUntil,
+    });
+
+    if (emailSent) {
+      await db.payment.update({
+        where: { id: payment.id },
+        data: { emailSent: true },
+      });
+      console.log(`Webhook: receipt email sent to ${payment.user.email}`);
+    } else {
+      console.warn(`Webhook: receipt email failed for payment ${payment.id}`);
+    }
+  } else {
+    console.log(
+      `Webhook: receipt already sent for payment ${payment.id}, skipping`,
+    );
+  }
 }
 
 // ── payment.failed ─────────────────────────────────────────────────────────
@@ -210,8 +244,6 @@ async function handleRefundCreated(refund) {
     },
   });
 
-  // Optionally revoke premium — depends on business logic
-  // For now we just mark refunded, admin can handle manually
   console.log(
     `Webhook: payment ${payment.id} → REFUNDED (₹${refund.amount / 100})`,
   );

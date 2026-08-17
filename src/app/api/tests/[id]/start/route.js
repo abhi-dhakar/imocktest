@@ -1,12 +1,19 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentUser, hasActivePremium } from "@/lib/session";
 
 export async function POST(request, { params }) {
   try {
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (user.isBanned) {
+      return NextResponse.json(
+        { error: "Your account has been banned" },
+        { status: 403 },
+      );
     }
 
     const { id } = await params;
@@ -40,10 +47,20 @@ export async function POST(request, { params }) {
       );
     }
 
-    // Check premium access
-    if (test.accessType === "PREMIUM" && !user.isPremium) {
+    // ── Premium access check ───────────────────────────────────────────────
+    // Admins bypass premium checks
+    const isAdminUser = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+
+    if (
+      test.accessType === "PREMIUM" &&
+      !isAdminUser &&
+      !hasActivePremium(user)
+    ) {
       return NextResponse.json(
-        { error: "Premium access required" },
+        {
+          error: "This is a premium test. Please upgrade to access it.",
+          code: "PREMIUM_REQUIRED",
+        },
         { status: 403 },
       );
     }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { verifyPaymentSignature } from "@/lib/razorpay";
+import { sendPaymentReceiptEmail } from "@/lib/email";
 
 export async function POST(request) {
   try {
@@ -76,7 +77,6 @@ export async function POST(request) {
     }
 
     if (!isValid) {
-      // Mark payment as failed
       await db.payment.update({
         where: { id: payment.id },
         data: {
@@ -95,7 +95,6 @@ export async function POST(request) {
     const durationDays = payment.plan?.durationDays || 30;
     const now = new Date();
 
-    // Stack on top of existing premium if still active
     const currentPremiumUntil = user.premiumUntil
       ? new Date(user.premiumUntil)
       : null;
@@ -107,9 +106,8 @@ export async function POST(request) {
     const newPremiumUntil = new Date(baseDate);
     newPremiumUntil.setDate(newPremiumUntil.getDate() + durationDays);
 
-    // ── Transaction: update payment + user + coupon in one go ──────────────
+    // ── Transaction: update payment + user + coupon ────────────────────────
     await db.$transaction(async (tx) => {
-      // 1. Update payment
       await tx.payment.update({
         where: { id: payment.id },
         data: {
@@ -119,7 +117,6 @@ export async function POST(request) {
         },
       });
 
-      // 2. Update user premium status
       await tx.user.update({
         where: { id: userId },
         data: {
@@ -128,7 +125,6 @@ export async function POST(request) {
         },
       });
 
-      // 3. Increment coupon usage if used
       if (payment.couponId) {
         await tx.coupon.update({
           where: { id: payment.couponId },
@@ -137,13 +133,32 @@ export async function POST(request) {
       }
     });
 
+    // ── Send receipt email ─────────────────────────────────────────────────
+    const emailSent = await sendPaymentReceiptEmail({
+      to: user.email,
+      name: user.name,
+      planName: payment.plan?.name || "Premium",
+      durationDays: payment.plan?.durationDays || durationDays,
+      amount: payment.amount,
+      originalAmount: payment.originalAmount,
+      discountAmount: payment.discountAmount,
+      couponCode: payment.metadata?.couponCode || null,
+      razorpayPaymentId,
+      razorpayOrderId: payment.razorpayOrderId,
+      premiumUntil: newPremiumUntil,
+    });
+
+    if (emailSent) {
+      await db.payment.update({
+        where: { id: payment.id },
+        data: { emailSent: true },
+      });
+    }
+
     return NextResponse.json({
       success: true,
       message: "Payment verified successfully",
-      payment: {
-        id: payment.id,
-        status: "PAID",
-      },
+      payment: { id: payment.id, status: "PAID" },
       premium: {
         isPremium: true,
         premiumUntil: newPremiumUntil.toISOString(),
