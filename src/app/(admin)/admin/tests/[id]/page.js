@@ -2,7 +2,13 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import TestQuestionsManager from "@/components/admin/TestQuestionsManager";
-import { getTestStatusClass, TEST_TYPES } from "@/lib/constants";
+import TestSectionsManager from "@/components/admin/TestSectionsManager";
+import TestDetailTabs from "@/components/admin/TestDetailTabs";
+import {
+  getTestStatusClass,
+  TEST_TYPES,
+  testTypeHasSections,
+} from "@/lib/constants";
 import CloudinaryImage from "@/components/CloudinaryImage";
 
 export default async function TestDetailPage({ params }) {
@@ -28,6 +34,7 @@ export default async function TestDetailPage({ params }) {
               },
             },
           },
+          section: true,
         },
       },
       _count: {
@@ -39,6 +46,7 @@ export default async function TestDetailPage({ params }) {
   if (!test) notFound();
 
   const testType = TEST_TYPES.find((t) => t.value === test.testType);
+  const hasSections = testTypeHasSections(test.testType);
 
   // Build scope breadcrumb
   const scopeBreadcrumb = [
@@ -49,9 +57,18 @@ export default async function TestDetailPage({ params }) {
     .filter(Boolean)
     .join(" › ");
 
+  // Fetch subjects for section subject picker
+  const subjects = hasSections
+    ? await db.subject.findMany({
+        where: { examId: test.examId },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      })
+    : [];
+
   return (
     <div className="max-w-7xl mx-auto space-y-6">
-      {/* Header */}
+      {/* ── Header ── */}
       <div>
         <Link
           href="/admin/tests"
@@ -110,7 +127,7 @@ export default async function TestDetailPage({ params }) {
         </div>
       </div>
 
-      {/* Info Cards */}
+      {/* ── Info Cards ── */}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <InfoCard label="Exam" value={test.exam.name} icon={test.exam.icon} />
         <InfoCard label="Type" value={testType?.label} icon={testType?.icon} />
@@ -136,8 +153,14 @@ export default async function TestDetailPage({ params }) {
         />
       </div>
 
-      {/* Questions Manager */}
-      <TestQuestionsManager test={test} />
+      {/* ── Tabs ── */}
+      <TestDetailTabs
+        hasSections={hasSections}
+        questionsSlot={<TestQuestionsManager key="questions" test={test} />}
+        sectionsSlot={
+          <TestSectionsManager key="sections" test={test} subjects={subjects} />
+        }
+      />
     </div>
   );
 }

@@ -9,6 +9,8 @@ import {
   ACCESS_TYPES,
   getTestScopeFields,
   testTypeNeedsScope,
+  testTypeHasSections,
+  SECTION_SWITCHING_MODES,
 } from "@/lib/constants";
 
 function slugify(text) {
@@ -38,10 +40,12 @@ export default function TestForm({ test, exams }) {
     levelId: test?.levelId || "",
     testType: test?.testType || "FULL_MOCK",
     accessType: test?.accessType || "FREE",
-    // ── scope fields
+    // ── scope fields ──
     subjectId: test?.subjectId || "",
     chapterId: test?.chapterId || "",
     topicId: test?.topicId || "",
+    // ── section fields ──
+    allowSectionSwitching: test?.allowSectionSwitching ?? true,
     // ──
     duration: test?.duration || 60,
     totalMarks: test?.totalMarks || 100,
@@ -67,7 +71,10 @@ export default function TestForm({ test, exams }) {
   const showChapter = scopeFields.includes("chapter");
   const showTopic = scopeFields.includes("topic");
 
-  // ── Fetch levels when exam changes ─────────────────
+  // ── Does this test type support sections? ────────────
+  const showSectionSwitching = testTypeHasSections(formData.testType);
+
+  // ── Fetch levels when exam changes ───────────────────
   useEffect(() => {
     if (!formData.examId) {
       setLevels([]);
@@ -78,7 +85,7 @@ export default function TestForm({ test, exams }) {
       .then((d) => setLevels(d.levels || []));
   }, [formData.examId]);
 
-  // ── Fetch subjects when exam changes ───────────────
+  // ── Fetch subjects when exam changes ─────────────────
   useEffect(() => {
     if (!formData.examId) {
       setSubjects([]);
@@ -89,7 +96,7 @@ export default function TestForm({ test, exams }) {
       .then((d) => setSubjects(d.subjects || []));
   }, [formData.examId]);
 
-  // ── Fetch chapters when subject changes ────────────
+  // ── Fetch chapters when subject changes ──────────────
   useEffect(() => {
     if (!formData.subjectId) {
       setChapters([]);
@@ -100,7 +107,7 @@ export default function TestForm({ test, exams }) {
       .then((d) => setChapters(d.chapters || []));
   }, [formData.subjectId]);
 
-  // ── Fetch topics when chapter changes ──────────────
+  // ── Fetch topics when chapter changes ────────────────
   useEffect(() => {
     if (!formData.chapterId) {
       setTopics([]);
@@ -118,7 +125,7 @@ export default function TestForm({ test, exams }) {
     }
   };
 
-  // ── Reset scope when exam changes ──────────────────
+  // ── Reset scope when exam changes ────────────────────
   const handleExamChange = (id) => {
     setFormData((prev) => ({
       ...prev,
@@ -130,7 +137,7 @@ export default function TestForm({ test, exams }) {
     }));
   };
 
-  // ── Reset scope when testType changes ──────────────
+  // ── Reset scope when testType changes ────────────────
   const handleTestTypeChange = (newType) => {
     const newScope = getTestScopeFields(newType);
     setFormData((prev) => ({
@@ -140,10 +147,14 @@ export default function TestForm({ test, exams }) {
       subjectId: newScope.includes("subject") ? prev.subjectId : "",
       chapterId: newScope.includes("chapter") ? prev.chapterId : "",
       topicId: newScope.includes("topic") ? prev.topicId : "",
+      // Reset allowSectionSwitching to default when switching to non-sectioned type
+      allowSectionSwitching: testTypeHasSections(newType)
+        ? prev.allowSectionSwitching
+        : true,
     }));
   };
 
-  // ── Reset chapter/topic when subject changes ───────
+  // ── Reset chapter/topic when subject changes ─────────
   const handleSubjectChange = (id) => {
     setFormData((prev) => ({
       ...prev,
@@ -153,7 +164,7 @@ export default function TestForm({ test, exams }) {
     }));
   };
 
-  // ── Reset topic when chapter changes ───────────────
+  // ── Reset topic when chapter changes ─────────────────
   const handleChapterChange = (id) => {
     setFormData((prev) => ({
       ...prev,
@@ -171,7 +182,7 @@ export default function TestForm({ test, exams }) {
       return;
     }
 
-    // ── Scope validation ─────────────────────────
+    // ── Scope validation ──────────────────────────────
     if (showSubject && !formData.subjectId) {
       setError(
         `Please select a subject for ${TEST_TYPES.find((t) => t.value === formData.testType)?.label}`,
@@ -203,6 +214,10 @@ export default function TestForm({ test, exams }) {
         subjectId: showSubject ? formData.subjectId || null : null,
         chapterId: showChapter ? formData.chapterId || null : null,
         topicId: showTopic ? formData.topicId || null : null,
+        // Only send allowSectionSwitching for supported types
+        allowSectionSwitching: showSectionSwitching
+          ? formData.allowSectionSwitching
+          : true,
       };
 
       const res = await fetch(url, {
@@ -242,7 +257,7 @@ export default function TestForm({ test, exams }) {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Basic Info */}
+        {/* ── Basic Info ── */}
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
           <h3 className="font-bold">Basic Information</h3>
 
@@ -287,7 +302,7 @@ export default function TestForm({ test, exams }) {
           </div>
         </div>
 
-        {/* Categorization */}
+        {/* ── Categorization ── */}
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
           <h3 className="font-bold">Categorization</h3>
 
@@ -359,7 +374,7 @@ export default function TestForm({ test, exams }) {
             </div>
           </div>
 
-          {/* ═══ Scope Selector (conditional) ═══ */}
+          {/* ── Scope Selector (conditional) ── */}
           {testTypeNeedsScope(formData.testType) && (
             <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
               <div className="flex items-center gap-2 mb-3">
@@ -377,7 +392,6 @@ export default function TestForm({ test, exams }) {
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {/* Subject */}
                 {showSubject && (
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1.5">
@@ -399,7 +413,6 @@ export default function TestForm({ test, exams }) {
                   </div>
                 )}
 
-                {/* Chapter */}
                 {showChapter && (
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1.5">
@@ -421,7 +434,6 @@ export default function TestForm({ test, exams }) {
                   </div>
                 )}
 
-                {/* Topic */}
                 {showTopic && (
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1.5">
@@ -473,7 +485,7 @@ export default function TestForm({ test, exams }) {
           </div>
         </div>
 
-        {/* Configuration */}
+        {/* ── Configuration ── */}
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
           <h3 className="font-bold">Configuration</h3>
 
@@ -565,6 +577,7 @@ export default function TestForm({ test, exams }) {
             </div>
           </div>
 
+          {/* ── Toggles ── */}
           <div className="space-y-3 pt-2">
             <label className="flex items-start gap-3 cursor-pointer">
               <input
@@ -600,6 +613,69 @@ export default function TestForm({ test, exams }) {
               </div>
             </label>
           </div>
+
+          {/* ── Section Switching Mode (conditional) ── */}
+          {showSectionSwitching && (
+            <div className="pt-4 border-t border-gray-100 dark:border-slate-800">
+              <div className="mb-3">
+                <h4 className="text-sm font-bold">Section Navigation Mode</h4>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Controls how students move between sections during the exam.
+                  You can also change this later from the test detail page.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {SECTION_SWITCHING_MODES.map((mode) => (
+                  <button
+                    key={String(mode.value)}
+                    type="button"
+                    onClick={() =>
+                      handleChange("allowSectionSwitching", mode.value)
+                    }
+                    className={`flex items-start gap-3 p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                      formData.allowSectionSwitching === mode.value
+                        ? "border-primary bg-primary/5"
+                        : "border-gray-200 dark:border-slate-800 hover:border-primary/50"
+                    }`}
+                  >
+                    <span className="text-2xl flex-shrink-0">{mode.icon}</span>
+                    <div>
+                      <div className="font-semibold text-sm">{mode.label}</div>
+                      <div className="text-xs text-gray-500 mt-0.5">
+                        {mode.description}
+                      </div>
+                    </div>
+                    {/* Selected indicator */}
+                    {formData.allowSectionSwitching === mode.value && (
+                      <div className="ml-auto flex-shrink-0">
+                        <div className="h-5 w-5 rounded-full bg-primary flex items-center justify-center">
+                          <svg
+                            className="h-3 w-3 text-white"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            strokeWidth={3}
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M5 13l4 4L19 7"
+                            />
+                          </svg>
+                        </div>
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
+                💡 This setting only matters when sections are defined. Tests
+                with no sections or a single section ignore this setting.
+              </p>
+            </div>
+          )}
         </div>
 
         {error && (
@@ -632,7 +708,7 @@ export default function TestForm({ test, exams }) {
   );
 }
 
-// Reusable small dropdown to show exam icons/images
+// ── Reusable exam picker dropdown ────────────────────────
 function ExamDropdown({ exams = [], selectedExamId, onSelect }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);

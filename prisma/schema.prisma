@@ -184,6 +184,7 @@ model Subject {
   chapters Chapter[]
 
   tests    Test[]
+  testSections TestSection[] //new
 
   @@unique([examId, slug])
   @@map("subjects")
@@ -288,7 +289,6 @@ model Test {
   examId           String
   levelId          String?
 
-  // ✅ NEW: scope fields
   subjectId        String?
   chapterId        String?
   topicId          String?
@@ -306,19 +306,21 @@ model Test {
   publishedAt      DateTime?
   isRandomized     Boolean    @default(false)
   showResultsAfter Boolean    @default(true)
+  allowSectionSwitching Boolean    @default(true)   // ✅ NEW
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
   exam          Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
   level         Level?         @relation(fields: [levelId], references: [id], onDelete: SetNull)
 
-  // ✅ NEW: scope relations
+
   subject       Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   chapter       Chapter?       @relation(fields: [chapterId], references: [id], onDelete: SetNull)
   topic         Topic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
 
   testQuestions TestQuestion[]
   testAttempts  TestAttempt[]
+  sections      TestSection[]  // ✅ NEW
 
   @@index([examId])
   @@index([levelId])
@@ -326,7 +328,7 @@ model Test {
   @@index([testType])
   @@index([accessType])
 
-  // ✅ NEW: scope indexes
+  
   @@index([subjectId])
   @@index([chapterId])
   @@index([topicId])
@@ -339,16 +341,39 @@ model TestQuestion {
   testId     String
   questionId String
   order      Int
+  sectionId  String?    // ✅ NEW
 
   test     Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
   question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-
+  section  TestSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)   // ✅ NEW
+  
   @@unique([testId, questionId])
   @@index([testId])
-  @@index([questionId]) // ✅ Added - useful for reverse lookup
+  @@index([questionId])
+  @@index([sectionId])   // ✅ NEW
   @@map("test_questions")
 }
 
+model TestSection {
+  id             String   @id @default(cuid())
+  testId         String
+  name           String              // e.g., "Physics"
+  subjectId      String?             // Optional link to Subject entity
+  order          Int                 // Display order (1, 2, 3)
+  targetQuestionCount Int  @default(0)  // Admin's target
+  duration       Int?                // Optional per-section time (minutes)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  test           Test           @relation(fields: [testId], references: [id], onDelete: Cascade)
+  subject        Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  testQuestions  TestQuestion[]
+
+  @@unique([testId, order])
+  @@index([testId])
+  @@index([subjectId])
+  @@map("test_sections")
+}
 // ==================== TEST ATTEMPT ====================
 
 model TestAttempt {

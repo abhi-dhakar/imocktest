@@ -24,7 +24,7 @@ export default async function AttemptPage({ params }) {
     redirect(`/dashboard/tests/${id}/result/${attemptId}`);
   }
 
-  // Fetch test
+  // Fetch test — ✅ NOW INCLUDES SECTIONS + allowSectionSwitching
   const test = await db.test.findUnique({
     where: { id },
     select: {
@@ -36,18 +36,34 @@ export default async function AttemptPage({ params }) {
       isRandomized: true,
       showResultsAfter: true,
       testType: true,
+      allowSectionSwitching: true, // ✅ NEW
+      sections: {
+        // ✅ NEW
+        orderBy: { order: "asc" },
+        select: {
+          id: true,
+          name: true,
+          order: true,
+          duration: true,
+          targetQuestionCount: true,
+          subject: { select: { id: true, name: true } },
+        },
+      },
     },
   });
 
   if (!test) notFound();
 
-  // Fetch questions in order
+  // Fetch questions in order — ✅ NOW INCLUDES sectionId ON THE TestQuestion
   const responses = attempt.responses || {};
   const questionOrder = responses.questionOrder || [];
 
   const testQuestions = await db.testQuestion.findMany({
     where: { testId: id },
-    include: {
+    select: {
+      id: true,
+      order: true,
+      sectionId: true, // ✅ NEW - critical for section grouping
       question: {
         select: {
           id: true,
@@ -66,8 +82,13 @@ export default async function AttemptPage({ params }) {
     orderBy: { order: "asc" },
   });
 
+  // ✅ MERGE sectionId onto each question so ExamClient can group them
+  let questions = testQuestions.map((tq) => ({
+    ...tq.question,
+    sectionId: tq.sectionId,
+  }));
+
   // Sort questions by randomized order if exists
-  let questions = testQuestions.map((tq) => tq.question);
   if (questionOrder.length > 0) {
     const orderMap = {};
     questionOrder.forEach((qId, idx) => {
