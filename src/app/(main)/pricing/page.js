@@ -17,7 +17,26 @@ export default async function PricingPage() {
     getCurrentUser(),
   ]);
 
-  // Serialize premiumUntil for client
+  // Find the slug of the plan the user last successfully paid for
+  let activePlanSlug = null;
+  if (
+    user?.isPremium &&
+    user?.premiumUntil &&
+    new Date(user.premiumUntil) > new Date()
+  ) {
+    const lastPaidPayment = await db.payment.findFirst({
+      where: {
+        userId: user.id,
+        status: "PAID",
+      },
+      orderBy: { createdAt: "desc" },
+      include: {
+        plan: { select: { slug: true } },
+      },
+    });
+    activePlanSlug = lastPaidPayment?.plan?.slug ?? null;
+  }
+
   const userForClient = user
     ? {
         id: user.id,
@@ -36,6 +55,7 @@ export default async function PricingPage() {
         updatedAt: p.updatedAt.toISOString(),
       }))}
       user={userForClient}
+      activePlanSlug={activePlanSlug}
     />
   );
 }

@@ -594,16 +594,18 @@ function CheckoutModal({ plan, user, onClose }) {
 
 // ── Main Component ─────────────────────────────────────────────────────────
 
-export default function PricingClient({ plans, user }) {
+export default function PricingClient({ plans, user, activePlanSlug }) {
   const [selectedPlan, setSelectedPlan] = useState(null);
 
   // Check if user's current premium covers a plan
-  const isCurrentPlan = (plan) => {
-    if (!user?.isPremium || !user?.premiumUntil) return false;
-    const until = new Date(user.premiumUntil);
-    const now = new Date();
-    return until > now;
-  };
+const isCurrentPlan = (plan) => {
+  if (!user?.isPremium || !user?.premiumUntil) return false;
+  if (new Date(user.premiumUntil) <= new Date()) return false;
+  // If we know which plan → match exactly
+  if (activePlanSlug) return plan.slug === activePlanSlug;
+  // Fallback: no payment record found, just mark popular plan
+  return plan.isPopular;
+};
 
   // Load Razorpay script on demand
   const loadRazorpay = () => {
