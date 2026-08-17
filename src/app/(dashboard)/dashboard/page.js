@@ -343,7 +343,7 @@ export default async function DashboardPage() {
                       </div>
 
                       {/* Arrow */}
-                      <span className="text-gray-400 text-sm">
+                      <span className="text-gray-500 text-sm">
                         →
                       </span>
                     </Link>
