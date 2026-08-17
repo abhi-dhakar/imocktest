@@ -79,7 +79,7 @@ export default function NavbarClient({ exams = [] }) {
           {/* Mobile: Hamburger + Fullscreen (both md:hidden) */}
           <div className="md:hidden flex items-center gap-1">
             <MobileMenu exams={exams} />
-            <FullscreenToggle />
+            
           </div>
 
           {/* Desktop: Logo */}

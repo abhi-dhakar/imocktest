@@ -212,9 +212,14 @@ export default function DashboardTopbar({ user }) {
         </div>
 
         {/* Right */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <FullscreenToggle />
-          <ThemeToggle />
+       <div className="flex items-center gap-2 sm:gap-3">
+  {/* Fullscreen - Desktop only */}
+  <div className="hidden lg:block">
+    <FullscreenToggle />
+  </div>
+
+  <ThemeToggle />
+
 
           {/* Notification Bell */}
           <button className="relative p-2 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
