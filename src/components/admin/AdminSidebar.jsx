@@ -39,7 +39,6 @@ const navSections = [
       {
         label: "Questions",
         href: "/admin/questions",
-        // ✅ exact: true — prevents matching /admin/questions/bulk
         exact: true,
         icon: (
           <path d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -58,7 +57,6 @@ const navSections = [
             />
           </>
         ),
-        // ✅ badge to highlight it's a new feature
         badge: "New",
       },
       {
@@ -67,6 +65,47 @@ const navSections = [
         exact: false,
         icon: (
           <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        ),
+      },
+    ],
+  },
+  {
+    title: "Monetization",
+    items: [
+      {
+        label: "Plans",
+        href: "/admin/plans",
+        exact: false,
+        icon: (
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+          />
+        ),
+      },
+      {
+        label: "Coupons",
+        href: "/admin/coupons",
+        exact: false,
+        icon: (
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M9 14.25l6-6m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0c1.1.128 1.907 1.077 1.907 2.185ZM9.75 9h.008v.008H9.75V9Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm4.125 4.5h.008v.008h-.008V13.5Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"
+          />
+        ),
+      },
+      {
+        label: "Payments",
+        href: "/admin/payments",
+        exact: false,
+        icon: (
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 21Z"
+          />
         ),
       },
     ],
@@ -100,7 +139,6 @@ const navSections = [
 export default function AdminSidebar({ user }) {
   const pathname = usePathname();
 
-  // ✅ Updated: respects exact flag per item
   const isActive = (item) => {
     if (item.exact) {
       return pathname === item.href;
@@ -127,12 +165,10 @@ export default function AdminSidebar({ user }) {
       <nav className="flex-1 px-3 py-4 overflow-y-auto space-y-6">
         {navSections.map((section) => (
           <div key={section.title}>
-            {/* Section title */}
             <div className="px-3 text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-2">
               {section.title}
             </div>
 
-            {/* Section items */}
             <div className="space-y-1">
               {section.items.map((item) => {
                 const active = isActive(item);
@@ -146,7 +182,6 @@ export default function AdminSidebar({ user }) {
                         : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800"
                     }`}
                   >
-                    {/* Icon */}
                     <svg
                       className="h-5 w-5 flex-shrink-0"
                       fill="none"
@@ -157,10 +192,8 @@ export default function AdminSidebar({ user }) {
                       {item.icon}
                     </svg>
 
-                    {/* Label */}
                     <span className="flex-1 truncate">{item.label}</span>
 
-                    {/* Badge (e.g. "New") */}
                     {item.badge && !active && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary text-white uppercase tracking-wide flex-shrink-0">
                         {item.badge}

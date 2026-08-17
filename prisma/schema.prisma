@@ -72,7 +72,7 @@ model User {
   role          Role     @default(STUDENT)
   isPremium     Boolean  @default(false)
   isBanned      Boolean  @default(false)
-
+  premiumUntil DateTime?
   // Onboarding
   hasOnboarded  Boolean  @default(false)
   targetExamId  String?
@@ -83,6 +83,8 @@ model User {
   // Relations
   sessions     Session[]
   accounts     Account[]
+  payments     Payment[]
+  
   testAttempts TestAttempt[] // ✅ Added missing relation
   targetExam   Exam?         @relation(fields: [targetExamId], references: [id], onDelete: SetNull)
 
@@ -418,4 +420,101 @@ model Setting {
 
   @@index([category]) // ✅ Added - fetch settings by category
   @@map("settings")
+}
+
+
+// ============================================
+// PAYMENT GATEWAY MODELS
+// ============================================
+
+model Plan {
+  id            String   @id @default(cuid())
+  name          String
+  slug          String   @unique
+  description   String?
+  price         Int      // in paise (₹199 = 19900)
+  originalPrice Int?     // for showing strikethrough price
+  durationDays  Int      // 30 for monthly, 365 for yearly
+  isActive      Boolean  @default(true)
+  isPopular     Boolean  @default(false)
+  features      String[] // list of feature strings
+  order         Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  payments Payment[]
+
+  @@map("plans")
+}
+
+model Coupon {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  description     String?
+  discountType    String    // "PERCENTAGE" or "FLAT"
+  discountValue   Int       // percentage (20 = 20%) or flat paise (5000 = ₹50)
+  maxDiscount     Int?      // cap for percentage discounts in paise
+  minAmount       Int?      // minimum order amount in paise
+  usageLimit      Int?      // total uses allowed (null = unlimited)
+  usedCount       Int       @default(0)
+  perUserLimit    Int       @default(1)
+  validFrom       DateTime  @default(now())
+  validUntil      DateTime? // null = never expires
+  isActive        Boolean   @default(true)
+  applicablePlans String[]  // [] = all plans, ["monthly"] = specific plans
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  payments Payment[]
+
+  @@index([code])
+  @@index([isActive])
+  @@map("coupons")
+}
+
+model Payment {
+  id                String  @id @default(cuid())
+  userId            String
+  planId            String?
+  couponId          String?
+
+  // Razorpay IDs
+  razorpayOrderId   String  @unique
+  razorpayPaymentId String? @unique
+  razorpaySignature String?
+
+  // Amounts (all in paise)
+  amount            Int     // final charged amount
+  originalAmount    Int     // plan price before discount
+  discountAmount    Int     @default(0)
+  currency          String  @default("INR")
+
+  // Status: CREATED | PAID | FAILED | REFUNDED
+  status            String  @default("CREATED")
+  failureReason     String?
+
+  // Refund tracking
+  refundId          String?
+  refundAmount      Int?
+  refundedAt        DateTime?
+
+  // Email
+  emailSent         Boolean @default(false)
+
+  // Extra data (UTM, device info, etc.)
+  metadata          Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan   Plan?   @relation(fields: [planId], references: [id], onDelete: SetNull)
+  coupon Coupon? @relation(fields: [couponId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([razorpayOrderId])
+  @@map("payments")
 }
