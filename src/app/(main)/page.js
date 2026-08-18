@@ -1,4 +1,3 @@
-// app/page.js
 import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -46,9 +45,9 @@ const features = [
 ];
 
 const stats = [
-  { value: "100k+", label: "Questions" },
-  { value: "100+", label: "Exam Categories" },
-  { value: "5K+", label: "Mock Tests" },
+  { value: "500k+", label: "Questions" },
+  { value: "30+", label: "Exam Categories" },
+  { value: "3K+", label: "Mock Tests" },
   { value: "200k+", label: "Students" },
 ];
 
@@ -93,56 +92,6 @@ const testimonials = [
   },
 ];
 
-const pricingPlans = [
-  {
-    name: "Free",
-    price: "₹0",
-    period: "forever",
-    description: "Get started with limited mock tests",
-    features: [
-      "5 Mock Tests per month",
-      "Basic Score Report",
-      "Global Leaderboard",
-      "Question Review",
-    ],
-    cta: "Start Free",
-    highlighted: false,
-  },
-  {
-    name: "Pro",
-    price: "₹299",
-    period: "per month",
-    description: "Everything you need to crack your exam",
-    features: [
-      "Unlimited Mock Tests",
-      "AI-Powered Analytics",
-      "Rank Prediction",
-      "Smart Revision Plan",
-      "Topic-wise Analysis",
-      "Compare with Toppers",
-      "No Ads",
-      "Priority Support",
-    ],
-    cta: "Get Pro",
-    highlighted: true,
-  },
-  {
-    name: "Pro Annual",
-    price: "₹1,999",
-    period: "per year",
-    description: "Best value — save 44%",
-    features: [
-      "Everything in Pro",
-      "Custom Mock Test Builder",
-      "Mistake Notebook",
-      "Performance Heatmap",
-      "Early Access to Features",
-    ],
-    cta: "Get Annual",
-    highlighted: false,
-  },
-];
-
 const faqs = [
   {
     question: "Is iMockTest free to use?",
@@ -171,28 +120,47 @@ const faqs = [
   },
 ];
 
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+function formatPrice(paise) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(paise / 100);
+}
+
+function getSavingsPercent(price, originalPrice) {
+  if (!originalPrice || originalPrice <= price) return null;
+  return Math.round(((originalPrice - price) / originalPrice) * 100);
+}
+
 export default async function Home() {
-  // Exam data must be read at request time, not baked into the deployment.
   await connection();
 
   let exams = [];
+  let plans = [];
+
   try {
-    exams = await db.exam.findMany({
-      where: { isActive: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, icon: true },
-    });
+    [exams, plans] = await Promise.all([
+      db.exam.findMany({
+        where: { isActive: true },
+        orderBy: { name: "asc" },
+        take: 15,
+        select: { id: true, name: true, icon: true },
+      }),
+      db.plan.findMany({
+        where: { isActive: true },
+        orderBy: { order: "asc" },
+      }),
+    ]);
   } catch (err) {
-    // During static builds the database may be unreachable (no DATABASE_URL).
-    // Fall back to an empty list to avoid build-time crashes. Set a proper
-    // DATABASE_URL in Vercel env or use Prisma Data Proxy for builds.
-    // eslint-disable-next-line no-console
     console.error(
-      "Home: failed to load exams (DB unreachable)",
+      "Home: failed to load data (DB unreachable)",
       err?.message || err,
     );
-    exams = [];
   }
+
   return (
     <>
       {/* ==================== HERO SECTION ==================== */}
@@ -209,14 +177,14 @@ export default async function Home() {
         </div>
 
         {/* Overlay */}
-        <div className="absolute inset-0 bg-black/45" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent" />
+        <div className="absolute inset-0 bg-black/30" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/60 to-transparent" />
         <div className="absolute inset-0 bg-linear-to-br from-primary/10 via-transparent to-violet-500/20" />
 
         <div className="relative mx-auto flex min-h-[90vh] max-w-6xl items-center justify-start px-6 py-20">
           <div className="max-w-4xl text-left text-white">
             {/* Heading */}
-            <h1 className="max-w-5xl -translate-y-8 text-5xl font font-black tracking-tight leading-[1.05] sm:-translate-y-10 sm:text-6xl lg:text-7xl xl:text-8xl">
+            <h1 className="max-w-5xl -translate-y-8 text-4xl font font-black tracking-tight leading-[1.05] sm:-translate-y-10 sm:text-6xl lg:text-7xl xl:text-8xl">
               Practice Like
               <span className="block text-primary">It's Exam Day.</span>
             </h1>
@@ -305,7 +273,7 @@ export default async function Home() {
       </section>
 
       {/* ==================== FEATURES SECTION ==================== */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-24">
+      <section className="max-w-7xl bg-primary/10 dark:bg-gray-800 mx-auto px-4 sm:px-6 py-24">
         <div className="text-center mb-16">
           <h2 className="font-heading text-3xl sm:text-4xl font-extrabold">
             Everything You Need to{" "}
@@ -350,7 +318,7 @@ export default async function Home() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             {exams.map((exam) => (
               <HomeExamCardClient key={exam.id} exam={exam} />
             ))}
@@ -361,7 +329,7 @@ export default async function Home() {
               href="/exams"
               className="text-primary font-semibold hover:underline"
             >
-              View all 100+ exams →
+              View all 30+ exams →
             </Link>
           </div>
         </div>
@@ -370,7 +338,7 @@ export default async function Home() {
       {/* ==================== HOW IT WORKS ==================== */}
       <section
         id="how-it-works"
-        className="max-w-7xl mx-auto px-4 sm:px-6 py-24"
+        className="max-w-7xl bg-primary/10 dark:bg-gray-800 mx-auto px-4 sm:px-6 py-24"
       >
         <div className="text-center mb-16">
           <h2 className="text-3xl sm:text-4xl font-extrabold">
@@ -384,7 +352,6 @@ export default async function Home() {
         <div className="grid md:grid-cols-3 gap-8">
           {steps.map((step, index) => (
             <div key={step.step} className="relative text-center">
-              {/* Connector Line */}
               {index < steps.length - 1 && (
                 <div className="hidden md:block absolute top-10 left-[60%] w-[80%] h-0.5 bg-border dark:bg-border-dark" />
               )}
@@ -418,7 +385,6 @@ export default async function Home() {
                 key={testimonial.name}
                 className="p-6 rounded-2xl border border-border dark:border-border-dark bg-surface dark:bg-surface-dark"
               >
-                {/* Stars */}
                 <div className="flex gap-1 mb-4">
                   {[...Array(5)].map((_, i) => (
                     <svg
@@ -454,7 +420,7 @@ export default async function Home() {
       </section>
 
       {/* ==================== PRICING SECTION ==================== */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-24">
+      <section className="max-w-7xl bg-primary/10 dark:bg-gray-800 mx-auto px-4 sm:px-6 py-24">
         <div className="text-center mb-16">
           <h2 className="text-3xl sm:text-4xl font-extrabold">
             Simple, <span className="text-primary">Transparent</span> Pricing
@@ -464,66 +430,161 @@ export default async function Home() {
           </p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-          {pricingPlans.map((plan) => (
-            <div
-              key={plan.name}
-              className={`relative p-8 rounded-2xl border ${plan.highlighted
-                  ? "border-primary shadow-xl shadow-primary/10 scale-105"
-                  : "border-border dark:border-border-dark"
-                } bg-surface dark:bg-card-dark`}
-            >
-              {plan.highlighted && (
-                <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-primary text-white text-xs font-bold px-4 py-1 rounded-full">
-                  MOST POPULAR
-                </div>
-              )}
-              <div className="text-sm font-semibold text-muted dark:text-muted-dark">
-                {plan.name}
-              </div>
-              <div className="mt-2 flex items-baseline gap-1">
-                <span className="text-4xl font-extrabold">{plan.price}</span>
-                <span className="text-sm text-muted dark:text-muted-dark">
-                  /{plan.period}
-                </span>
-              </div>
-              <p className="mt-2 text-sm text-muted dark:text-muted-dark">
-                {plan.description}
-              </p>
-
-              <ul className="mt-8 space-y-3">
-                {plan.features.map((feature) => (
-                  <li key={feature} className="flex items-center gap-3 text-sm">
-                    <svg
-                      className="h-4 w-4 text-green-500 shrink-0"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2.5}
-                        d="M5 13l4 4L19 7"
-                      />
-                    </svg>
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-
-              <Link
-                href="/signup"
-                className={`mt-8 block text-center font-semibold py-3 rounded-xl transition-all ${plan.highlighted
-                    ? "bg-primary hover:bg-primary-hover text-white shadow-lg shadow-primary/20"
-                    : "bg-card dark:bg-surface-dark border border-border dark:border-border-dark hover:border-primary/30"
-                  }`}
-              >
-                {plan.cta}
-              </Link>
+        <div
+          className={`grid gap-6 max-w-5xl mx-auto ${
+            plans.length === 0
+              ? "grid-cols-1"
+              : plans.length === 1
+                ? "md:grid-cols-2"
+                : "md:grid-cols-3"
+          }`}
+        >
+          {/* Free tier — always shown */}
+          <div className="relative p-8 rounded-2xl border border-border dark:border-border-dark bg-surface dark:bg-card-dark">
+            <div className="text-sm font-semibold text-muted dark:text-muted-dark">
+              Free
             </div>
-          ))}
+            <div className="mt-2 flex items-baseline gap-1">
+              <span className="text-4xl font-extrabold">₹0</span>
+              <span className="text-sm text-muted dark:text-muted-dark">
+                /forever
+              </span>
+            </div>
+            <p className="mt-2 text-sm text-muted dark:text-muted-dark">
+              Get started with free mock tests
+            </p>
+            <ul className="mt-8 space-y-3">
+              {[
+                "Free mock tests",
+                "Basic score report",
+                "Global leaderboard",
+                "Question review",
+              ].map((f) => (
+                <li key={f} className="flex items-center gap-3 text-sm">
+                  <svg
+                    className="h-4 w-4 text-green-500 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2.5}
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <Link
+              href="/signup"
+              className="mt-8 block text-center font-semibold py-3 rounded-xl transition-all bg-card dark:bg-surface-dark border border-border dark:border-border-dark hover:border-primary/30"
+            >
+              Start Free
+            </Link>
+          </div>
+
+          {/* DB plans */}
+          {plans.map((plan) => {
+            const savings = getSavingsPercent(plan.price, plan.originalPrice);
+            return (
+              <div
+                key={plan.id}
+                className={`relative p-8 rounded-2xl border ${
+                  plan.isPopular
+                    ? "border-primary shadow-xl shadow-primary/10 scale-105"
+                    : "border-border dark:border-border-dark"
+                } bg-surface dark:bg-card-dark`}
+              >
+                {plan.isPopular && (
+                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-primary text-white text-xs font-bold px-4 py-1 rounded-full whitespace-nowrap">
+                    MOST POPULAR
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-muted dark:text-muted-dark">
+                    {plan.name}
+                  </span>
+                  {savings && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
+                      Save {savings}%
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-2 flex items-baseline gap-1">
+                  <span className="text-4xl font-extrabold">
+                    {formatPrice(plan.price)}
+                  </span>
+                  <span className="text-sm text-muted dark:text-muted-dark">
+                    /{plan.durationDays >= 365 ? "year" : "month"}
+                  </span>
+                </div>
+
+                {plan.originalPrice && plan.originalPrice > plan.price && (
+                  <div className="text-xs text-gray-400 line-through mt-0.5">
+                    {formatPrice(plan.originalPrice)}
+                  </div>
+                )}
+
+                {plan.description && (
+                  <p className="mt-2 text-sm text-muted dark:text-muted-dark">
+                    {plan.description}
+                  </p>
+                )}
+
+                <ul className="mt-8 space-y-3">
+                  {plan.features.map((feature) => (
+                    <li
+                      key={feature}
+                      className="flex items-center gap-3 text-sm"
+                    >
+                      <svg
+                        className="h-4 w-4 text-green-500 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2.5}
+                          d="M5 13l4 4L19 7"
+                        />
+                      </svg>
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+
+                <Link
+                  href="/pricing"
+                  className={`mt-8 block text-center font-semibold py-3 rounded-xl transition-all ${
+                    plan.isPopular
+                      ? "bg-primary hover:bg-primary-hover text-white shadow-lg shadow-primary/20"
+                      : "bg-card dark:bg-surface-dark border border-border dark:border-border-dark hover:border-primary/30"
+                  }`}
+                >
+                  Get {plan.name}
+                </Link>
+              </div>
+            );
+          })}
         </div>
+
+        {plans.length > 0 && (
+          <div className="text-center mt-8">
+            <Link
+              href="/pricing"
+              className="text-primary text-sm font-semibold hover:underline"
+            >
+              View full pricing details →
+            </Link>
+          </div>
+        )}
       </section>
 
       {/* ==================== FAQ SECTION ==================== */}
@@ -554,7 +615,6 @@ export default async function Home() {
       {/* ==================== FINAL CTA ==================== */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-24">
         <div className="relative overflow-hidden rounded-3xl bg-primary p-12 sm:p-16 text-center text-white">
-          {/* Background Pattern */}
           <div className="absolute inset-0 opacity-10">
             <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-white" />
             <div className="absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-white" />
