@@ -63,32 +63,41 @@ export default function NavbarClient({ exams = [] }) {
   // Mobile profile avatar / initials
   const mobileUserInitials = session?.user?.name
     ? session.user.name
-        .split(" ")
-        .map((n) => n[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2)
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2)
     : "U";
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900">
       <div className="max-w-7xl mx-auto h-14 px-4 sm:px-6 flex items-center relative">
         {/* ── LEFT ── */}
-        {/* ── LEFT ── */}
         <div className="flex items-center gap-14">
           {/* Mobile: Hamburger + Fullscreen (both md:hidden) */}
           <div className="md:hidden flex items-center gap-1">
             <MobileMenu exams={exams} />
-            
+
           </div>
 
           {/* Desktop: Logo */}
+
           <Link href="/" className="hidden md:flex items-center gap-1">
             <span className="font-heading text-2xl font-black tracking-tight text-primary">
               i
             </span>
-            <span className="font-heading text-xl font-extrabold tracking-tight">
-              MockTest
+
+            <span className="font-heading text-xl font-extrabold tracking-tight logo-wave">
+              {"MockTest".split("").map((letter, index) => (
+                <span
+                  key={index}
+                  className="logo-letter"
+                  style={{ animationDelay: `${index * 0.1}s` }}
+                >
+                  {letter}
+                </span>
+              ))}
             </span>
           </Link>
 

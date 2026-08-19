@@ -72,3 +72,25 @@ body {
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
+
+@keyframes logo-letter-wave {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+
+  15% {
+    transform: translateY(-2px) scale(1.08);
+  }
+
+  30% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.logo-letter {
+  display: inline-block;
+  animation: logo-letter-wave 2.8s ease-in-out infinite;
+  transform-origin: center bottom;
+}
