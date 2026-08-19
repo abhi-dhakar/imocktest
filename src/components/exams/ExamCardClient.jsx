@@ -39,7 +39,7 @@ export default function ExamCardClient({ exam, isLoggedIn }) {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all group">
+    <div className="bg-white dark:bg-primary/10 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all group">
       <div className="p-4 sm:p-5">
         {/* Row 1: Icon + Name + Category */}
         <div className="flex items-center gap-2 sm:gap-3">
@@ -58,7 +58,7 @@ export default function ExamCardClient({ exam, isLoggedIn }) {
           </h3>
 
           {exam.category && (
-            <span className="shrink-0 text-[10px] font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+            <span className="shrink-0 text-[10px] font-semibold bg-primary/20 dark:text-white/80 px-2 py-0.5 rounded-full">
               {exam.category}
             </span>
           )}

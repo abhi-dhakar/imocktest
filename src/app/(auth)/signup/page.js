@@ -51,11 +51,11 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-primary/10 dark:bg-primary/10 flex items-start justify-center px-4 pt-16 pb-8">
+    <div className="min-h-screen bg-primary/10 dark:bg-slate-900 flex items-start justify-center px-4 pt-16 pb-8">
       <div className="w-full max-w-md">
 
         {/* Card */}
-        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8 shadow-xl">
+        <div className="bg-white dark:bg-primary/10 border border-gray-200 dark:border-primary/50 rounded-2xl p-8 shadow-xl">
           <h1 className="text-2xl font-bold text-center mb-2">
             Create your account
           </h1>

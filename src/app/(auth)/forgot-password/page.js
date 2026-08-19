@@ -31,7 +31,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-primary/10 dark:bg-slate-900 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         {/* Logo */}
         <Link href="/" className="flex items-center justify-center gap-1 mb-8">
@@ -41,7 +41,7 @@ export default function ForgotPasswordPage() {
           <span className="font-heading text-2xl font-extrabold">MockTest</span>
         </Link>
 
-        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-8 shadow-xl">
+        <div className="bg-white dark:bg-primary/10 border border-gray-200 dark:border-primary/50 rounded-2xl p-8 shadow-xl">
           {!sent ? (
             <>
               <h1 className="text-2xl font-bold text-center mb-2">

@@ -64,7 +64,7 @@ export default async function ExamsPage({ searchParams }) {
   const totalStudents = exams.reduce((sum, e) => sum + e._count.users, 0);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10 lg:py-12">
+    <div className="max-w-7xl bg-primary/10 dark:bg-slate-900 mx-auto px-4 sm:px-6 py-6 sm:py-10 lg:py-12">
       {/* Header */}
       <div className="text-center mb-8 sm:mb-12">
         <h1 className="font-heading text-2xl sm:text-4xl lg:text-5xl font-extrabold">
