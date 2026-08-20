@@ -629,7 +629,7 @@ const isCurrentPlan = (plan) => {
   };
 
   return (
-    <div className="min-h-screen bg-surface dark:bg-surface-dark">
+    <div className="min-h-screen">
       {/* ── Hero ─────────────────────────────────────── */}
       <section className="text-center py-16 sm:py-20 px-4">
         <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-1.5 rounded-full text-sm font-semibold mb-5">

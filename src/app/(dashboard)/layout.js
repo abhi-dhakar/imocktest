@@ -24,11 +24,11 @@ export default async function DashboardLayout({ children }) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-950">
+    <div className="min-h-screen bg-primary/10 dark:bg-slate-950">
       <DashboardSidebar user={user} />
-      <div className="lg:pl-64">
+      <div className="lg:pl-56">
         <DashboardTopbar user={user} />
-        <main className="p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="p-3 sm:p-4 lg:p-5">{children}</main>
       </div>
 
       {/* ✅ Mobile bottom navigation */}

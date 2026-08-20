@@ -80,7 +80,7 @@ export default function DashboardSidebar({ user }) {
   };
 
   return (
-    <aside className="hidden lg:flex fixed top-0 left-0 z-40 h-screen w-64 bg-white dark:bg-slate-900 border-r border-gray-200 dark:border-slate-800 flex-col">
+    <aside className="hidden lg:flex fixed top-0 left-0 z-40 h-screen w-56 bg-white dark:bg-slate-900 border-r border-gray-300 dark:border-slate-800 flex-col">
       {/* Logo */}
       <div className="h-14 flex items-center px-6 border-b border-gray-100 dark:border-slate-800 flex-shrink-0">
         <Link href="/" className="flex items-center gap-1">
