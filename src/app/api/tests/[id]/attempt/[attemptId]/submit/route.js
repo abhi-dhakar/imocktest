@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import {
+  validateTimingData,
+  upsertQuestionAttempts,
+} from "@/lib/question-timing";
+import { recalculateStatistics } from "@/lib/benchmark";
 
 export async function POST(request, { params }) {
   try {
@@ -11,7 +16,14 @@ export async function POST(request, { params }) {
 
     const { id, attemptId } = await params;
     const body = await request.json();
-    const { answers, markedForReview, visited, tabSwitchCount } = body;
+    const {
+      answers,
+      markedForReview,
+      visited,
+      tabSwitchCount,
+      timingData,
+      activeTime,
+    } = body;
 
     // Verify ownership & status
     const attempt = await db.testAttempt.findUnique({
@@ -35,6 +47,14 @@ export async function POST(request, { params }) {
 
     if (attempt.status !== "IN_PROGRESS") {
       return NextResponse.json({ error: "Already submitted" }, { status: 400 });
+    }
+
+    // Save any outstanding question timing and visit data first
+    if (timingData && Array.isArray(timingData)) {
+      const validated = validateTimingData(timingData, attemptId);
+      if (validated.length > 0) {
+        await upsertQuestionAttempts(attemptId, validated);
+      }
     }
 
     // Fetch test + questions with correct answers
@@ -69,27 +89,72 @@ export async function POST(request, { params }) {
 
     const finalAnswers = answers || {};
     const questions = test.testQuestions.map((tq) => tq.question);
+    const qaUpdates = [];
 
     for (const question of questions) {
       const userAnswer = finalAnswers[question.id];
+      const isAttempted = userAnswer !== undefined && userAnswer !== null;
 
-      if (userAnswer === undefined || userAnswer === null) {
+      let isCorrect = null;
+      if (isAttempted) {
+        isCorrect = checkAnswer(
+          question.type,
+          userAnswer,
+          question.correctAnswer,
+        );
+
+        if (isCorrect) {
+          score += question.positiveMarks;
+          totalCorrect++;
+        } else {
+          score -= question.negativeMarks;
+          totalWrong++;
+        }
+      } else {
         totalSkipped++;
-        continue;
       }
 
-      const isCorrect = checkAnswer(
-        question.type,
-        userAnswer,
-        question.correctAnswer,
-      );
+      // Synchronize correctness evaluations with relational tracking table
+      const order = test.testQuestions.find(
+        (tq) => tq.questionId === question.id,
+      )?.order || 0;
 
-      if (isCorrect) {
-        score += question.positiveMarks;
-        totalCorrect++;
+      const isMarked = markedForReview?.includes(question.id);
+      let qaStatus = "UNATTEMPTED";
+      if (isAttempted) {
+        qaStatus = isMarked ? "MARKED_ANSWERED" : "ATTEMPTED";
       } else {
-        score -= question.negativeMarks;
-        totalWrong++;
+        qaStatus = isMarked ? "MARKED" : "UNATTEMPTED";
+      }
+
+      qaUpdates.push(
+        db.questionAttempt.upsert({
+          where: {
+            attemptId_questionId: {
+              attemptId,
+              questionId: question.id,
+            },
+          },
+          update: {
+            isCorrect,
+            status: qaStatus,
+          },
+          create: {
+            attemptId,
+            questionId: question.id,
+            questionOrder: order,
+            isCorrect,
+            status: qaStatus,
+          },
+        }),
+      );
+    }
+
+    // Execute updates to QuestionAttempt records in bulk
+    if (qaUpdates.length > 0) {
+      const CHUNK_SIZE = 50;
+      for (let i = 0; i < qaUpdates.length; i += CHUNK_SIZE) {
+        await db.$transaction(qaUpdates.slice(i, i + CHUNK_SIZE));
       }
     }
 
@@ -100,7 +165,7 @@ export async function POST(request, { params }) {
       (Date.now() - new Date(attempt.startedAt).getTime()) / 1000,
     );
 
-    // Final responses
+    // Final responses JSON (backward compatibility)
     const questionOrder =
       attempt.responses?.questionOrder || questions.map((q) => q.id);
 
@@ -112,7 +177,7 @@ export async function POST(request, { params }) {
       tabSwitchCount: tabSwitchCount || 0,
     };
 
-    // Update attempt
+    // Update test attempt with relational analytics data included
     const updatedAttempt = await db.testAttempt.update({
       where: { id: attemptId },
       data: {
@@ -124,8 +189,19 @@ export async function POST(request, { params }) {
         totalSkipped,
         totalTimeTaken: timeTaken,
         responses: finalResponses,
+        activeTime: activeTime ? Math.round(activeTime) : null,
+        attemptedCount: totalCorrect + totalWrong,
+        unansweredCount: totalSkipped,
       },
     });
+
+    // Trigger async stats update to recalculate peer benchmarks (median, avg, etc.)
+    const questionIds = questions.map((q) => q.id);
+    if (questionIds.length > 0) {
+      recalculateStatistics(questionIds).catch((err) => {
+        console.error("Background statistics calculation failed:", err);
+      });
+    }
 
     return NextResponse.json({
       success: true,
@@ -145,7 +221,7 @@ export async function POST(request, { params }) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Answer Checker
+// Answer Checker (Unchanged)
 // ─────────────────────────────────────────────────────────────
 function checkAnswer(type, userAnswer, correctAnswer) {
   if (userAnswer === null || userAnswer === undefined) return false;
@@ -154,7 +230,6 @@ function checkAnswer(type, userAnswer, correctAnswer) {
     case "MCQ":
     case "ASSERTION_REASON":
     case "CASE_STUDY": {
-      // correctAnswer: { answer: 0 } (index)
       const correct =
         typeof correctAnswer === "object" && !Array.isArray(correctAnswer)
           ? correctAnswer.answer
@@ -163,7 +238,6 @@ function checkAnswer(type, userAnswer, correctAnswer) {
     }
 
     case "MULTIPLE_CORRECT": {
-      // correctAnswer: { answers: [0, 2] }
       const correctArr = Array.isArray(correctAnswer)
         ? correctAnswer
         : correctAnswer?.answers || [];
@@ -194,7 +268,6 @@ function checkAnswer(type, userAnswer, correctAnswer) {
     }
 
     case "MATCH_THE_FOLLOWING": {
-      // correctAnswer: { matches: { 0: 1, 1: 0, 2: 2 } }
       const correctMatches = correctAnswer?.matches || correctAnswer || {};
       const userMatches = userAnswer || {};
       const keys = Object.keys(correctMatches);

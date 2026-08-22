@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { getBenchmarks } from "@/lib/benchmark";
+import { getRestoredTimingState } from "@/lib/question-timing";
 import ExamClient from "./ExamClient";
 
 export default async function AttemptPage({ params }) {
@@ -36,9 +38,8 @@ export default async function AttemptPage({ params }) {
       isRandomized: true,
       showResultsAfter: true,
       testType: true,
-      allowSectionSwitching: true, // ✅ NEW
+      allowSectionSwitching: true,
       sections: {
-        // ✅ NEW
         orderBy: { order: "asc" },
         select: {
           id: true,
@@ -63,7 +64,7 @@ export default async function AttemptPage({ params }) {
     select: {
       id: true,
       order: true,
-      sectionId: true, // ✅ NEW - critical for section grouping
+      sectionId: true,
       question: {
         select: {
           id: true,
@@ -113,6 +114,13 @@ export default async function AttemptPage({ params }) {
     redirect(`/dashboard/tests/${id}/result/${attemptId}`);
   }
 
+  // ── NEW: Fetch peer benchmarks and restored timing state ──
+  const allQuestionIds = questions.map((q) => q.id);
+  const [benchmarks, restoredTiming] = await Promise.all([
+    getBenchmarks(allQuestionIds),
+    getRestoredTimingState(attemptId),
+  ]);
+
   return (
     <ExamClient
       test={test}
@@ -120,6 +128,8 @@ export default async function AttemptPage({ params }) {
       questions={questions}
       timeRemainingSeconds={timeRemainingSeconds}
       savedResponses={responses}
+      benchmarks={benchmarks}
+      restoredTiming={restoredTiming}
     />
   );
 }

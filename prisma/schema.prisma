@@ -248,6 +248,9 @@ model Question {
 
   topic         Topic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
   testQuestions TestQuestion[]
+    // ── ADD THESE TWO REVERSE RELATIONS ──
+  questionAttempts   QuestionAttempt[]
+  questionStatistics QuestionStatistics?
 
   @@index([topicId])
   @@index([type])
@@ -393,12 +396,21 @@ model TestAttempt {
   rank           Int?
   percentile     Float?
   responses      Json?
+    // ── NEW: add these 3 nullable fields ──
+  activeTime      Int?   // total active milliseconds (excludes idle/tab-away)
+  attemptedCount  Int?   // number of questions actually answered
+  unansweredCount Int?   // number of questions not answered
+
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
   // ✅ Fixed: Added missing User relation
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   test Test @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  // ── NEW: add these 2 relations ──
+  questionAttempts QuestionAttempt[]
+  violations       TestViolation[]
 
   @@index([userId])
   @@index([testId])
@@ -517,4 +529,90 @@ model Payment {
   @@index([createdAt])
   @@index([razorpayOrderId])
   @@map("payments")
+}
+
+
+// ============================================================
+// ADD TO END OF prisma/schema.prisma
+// ============================================================
+
+// ==================== QUESTION-LEVEL TIMING ====================
+
+model QuestionAttempt {
+  id              String    @id @default(cuid())
+  attemptId       String
+  questionId      String
+  questionOrder   Int       // position in the test (1-based)
+
+  // ── Timing (accumulated across all visits) ──
+  totalTimeSpent  Int       @default(0)   // milliseconds
+  firstVisitedAt  DateTime?
+  lastVisitedAt   DateTime?
+  visitCount      Int       @default(0)
+
+  // ── Answer tracking ──
+  selectedOption  Json?     // mirrors the answer in responses JSON
+  answerChanges   Int       @default(0)
+  isCorrect       Boolean?  // calculated server-side on submit
+
+  // ── Review ──
+  markedForReview Boolean   @default(false)
+  markedAt        DateTime?
+
+  // ── Status ──
+  // UNATTEMPTED | ATTEMPTED | MARKED | MARKED_ANSWERED
+  status          String    @default("UNATTEMPTED")
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  attempt  TestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@index([questionId])
+  @@index([questionId, isCorrect])
+  @@index([questionId, totalTimeSpent])  // for percentile queries
+  @@map("question_attempts")
+}
+
+// ==================== PEER BENCHMARK STATISTICS ====================
+
+model QuestionStatistics {
+  id                String   @id @default(cuid())
+  questionId        String   @unique
+  attemptCount      Int      @default(0)
+  correctCount      Int      @default(0)
+  incorrectCount    Int      @default(0)
+  skippedCount      Int      @default(0)
+  averageTime       Float?   // milliseconds
+  medianTime        Float?   // milliseconds (PRIMARY benchmark)
+  p25Time           Float?   // 25th percentile
+  p75Time           Float?   // 75th percentile
+  correctAnswerRate Float?   // 0.0 – 1.0
+  lastCalculatedAt  DateTime @default(now())
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@map("question_statistics")
+}
+
+// ==================== TEST VIOLATIONS / BEHAVIOR ====================
+
+model TestViolation {
+  id        String   @id @default(cuid())
+  attemptId String
+  type      String   // TAB_SWITCH | VISIBILITY_HIDDEN | FULLSCREEN_EXIT | WINDOW_BLUR
+  count     Int      @default(1)
+  metadata  Json?    // { questionId, timestamp, duration }
+  createdAt DateTime @default(now())
+
+  attempt TestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId])
+  @@index([type])
+  @@map("test_violations")
 }

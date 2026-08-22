@@ -12,6 +12,8 @@ export default function SubmitModal({
   // Optional section props for per-section breakdown
   sections,
   sectionQuestionMap,
+  // Optional timing display prop
+  activeTimeMs,
 }) {
   const answeredCount = Object.keys(answers).length;
   const markedCount = markedForReview.size;
@@ -23,6 +25,15 @@ export default function SubmitModal({
   );
 
   const hasSections = sections && sections.length > 0 && sectionQuestionMap;
+
+  // Format time helper if activeTimeMs is provided
+  const formatActiveTime = (ms) => {
+    if (!ms) return null;
+    const totalSecs = Math.floor(ms / 1000);
+    const m = Math.floor(totalSecs / 60);
+    const s = totalSecs % 60;
+    return `${m}m ${s}s`;
+  };
 
   // Per-section stats
   const sectionStats = hasSections
@@ -104,9 +115,16 @@ export default function SubmitModal({
 
             {/* Title */}
             <div className="flex-1 min-w-0">
-              <h2 className="font-heading text-xl font-extrabold leading-tight">
-                {isComplete ? "Ready to Submit!" : "Submit Test?"}
-              </h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-heading text-xl font-extrabold leading-tight truncate">
+                  {isComplete ? "Ready to Submit!" : "Submit Test?"}
+                </h2>
+                {activeTimeMs && (
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-white/20 font-medium">
+                    ⏱ {formatActiveTime(activeTimeMs)}
+                  </span>
+                )}
+              </div>
               <p className="text-white/80 text-sm mt-1">
                 {isComplete
                   ? "You've answered all questions"

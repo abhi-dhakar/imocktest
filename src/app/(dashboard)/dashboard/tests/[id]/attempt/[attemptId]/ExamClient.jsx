@@ -9,6 +9,11 @@ import ExamTimer from "./ExamTimer";
 import SubmitModal from "./SubmitModal";
 import ThemeToggle from "@/components/ThemeToggle";
 
+// ── NEW IMPORTS ──
+import { useQuestionTimer } from "@/hooks/useQuestionTimer";
+import { useViolationTracker } from "@/hooks/useViolationTracker";
+import QuestionBenchmark from "@/components/tests/QuestionBenchmark";
+
 // ==================== HELPERS ====================
 
 /**
@@ -100,6 +105,8 @@ export default function ExamClient({
   questions: rawQuestions,
   timeRemainingSeconds,
   savedResponses,
+  benchmarks = {},       // ── NEW Prop ──
+  restoredTiming = {},   // ── NEW Prop ──
 }) {
   const router = useRouter();
 
@@ -133,7 +140,7 @@ export default function ExamClient({
   const [isSaving, setIsSaving] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastSaved, setLastSaved] = useState(null);
-  const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [tabSwitchCount, setTabSwitchCount] = useState(savedResponses.tabSwitchCount || 0);
   const [error, setError] = useState("");
 
   // Anti-cheat states
@@ -149,7 +156,6 @@ export default function ExamClient({
   const violationDeadlineRef = useRef(null);
   const violationRafRef = useRef(null);
   const forceSubmitCalledRef = useRef(false);
-  const saveTimeoutRef = useRef(null);
 
   const currentQuestion = questions[currentIndex];
 
@@ -172,7 +178,6 @@ export default function ExamClient({
       sectionQuestionMap,
     );
     setCurrentSectionIndex(sIdx);
-    // Unlock up to this section (never go back)
     setUnlockedUpTo((prev) => Math.max(prev, sIdx));
   }, [currentIndex, hasSections, sections, sectionQuestionMap]);
 
@@ -187,6 +192,43 @@ export default function ExamClient({
     },
     [hasSections, sections, sectionQuestionMap, answers],
   );
+
+  // ═══════════════════════════════════════════════════════
+  // NEW: TIMING HOOK INTEGRATION
+  // ═══════════════════════════════════════════════════════
+  const {
+    timingMap,
+    startQuestion,
+    stopCurrentSession,
+    pauseTimer,
+    resumeTimer,
+    setAnswer: setTimerAnswer,
+    toggleReview: toggleTimerReview,
+    getCurrentQuestionTime,
+    getTimingData,
+    getActiveTime,
+  } = useQuestionTimer({
+    questions,
+    restoredState: restoredTiming,
+    autoSaveInterval: 30000,
+  });
+
+  // Track active visits
+  useEffect(() => {
+    if (examStarted && currentQuestion) {
+      startQuestion(currentQuestion.id);
+      setVisited((prev) => new Set([...prev, currentQuestion.id]));
+    }
+  }, [currentIndex, examStarted, currentQuestion, startQuestion]);
+
+  // ═══════════════════════════════════════════════════════
+  // NEW: VIOLATION LOG ENGINE
+  // ═══════════════════════════════════════════════════════
+  const { logViolation } = useViolationTracker({
+    testId: test.id,
+    attemptId: attempt.id,
+    enabled: examStarted,
+  });
 
   // ═══════════════════════════════════════════════════════
   // ANTI-CHEAT: Disable right-click, copy, dev tools
@@ -257,7 +299,7 @@ export default function ExamClient({
       const widthDiff = window.outerWidth - window.innerWidth > 160;
       const heightDiff = window.outerHeight - window.innerHeight > 160;
       if (widthDiff || heightDiff) {
-        triggerViolation("Developer tools detected! Close them immediately.");
+        triggerViolation("Developer tools detected! Close them immediately.", "WINDOW_BLUR");
       }
     };
     const interval = setInterval(detectDevTools, 1000);
@@ -287,16 +329,22 @@ export default function ExamClient({
     const handleVisibilityChange = () => {
       if (document.hidden) {
         setTabSwitchCount((prev) => prev + 1);
+        pauseTimer();
         triggerViolation(
           "You switched away from the test! Your test will be automatically submitted.",
+          "VISIBILITY_HIDDEN"
         );
+      } else {
+        resumeTimer();
       }
     };
     const handleWindowBlur = () => {
       if (!showViolationModal) {
         setTabSwitchCount((prev) => prev + 1);
+        pauseTimer();
         triggerViolation(
           "Window lost focus! Your test will be automatically submitted.",
+          "WINDOW_BLUR"
         );
       }
     };
@@ -306,7 +354,7 @@ export default function ExamClient({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("blur", handleWindowBlur);
     };
-  }, [examStarted, showViolationModal]);
+  }, [examStarted, showViolationModal, pauseTimer, resumeTimer]);
 
   // ═══════════════════════════════════════════════════════
   // ANTI-CHEAT: Keyboard shortcuts
@@ -330,6 +378,7 @@ export default function ExamClient({
             setTabSwitchCount((prev) => prev + 1);
             triggerViolation(
               `${name} detected! Do not switch windows during the test.`,
+              "TAB_SWITCH"
             );
           }
           return false;
@@ -349,6 +398,7 @@ export default function ExamClient({
       if (!document.fullscreenElement && examStarted) {
         triggerViolation(
           "You exited fullscreen mode! Your test will be automatically submitted.",
+          "FULLSCREEN_EXIT"
         );
       }
     };
@@ -436,13 +486,19 @@ export default function ExamClient({
   }, [showViolationModal]);
 
   // ── Trigger violation ─────────────────────────────────
-  const triggerViolation = (message) => {
+  const triggerViolation = (message, type = "WINDOW_BLUR") => {
     if (showViolationModal) return;
     forceSubmitCalledRef.current = false;
     violationDeadlineRef.current = Date.now() + 10000;
     setViolationMessage(message);
     setViolationCountdown(10);
     setShowViolationModal(true);
+
+    // Relational Database Logging
+    logViolation(type, {
+      questionId: currentQuestion?.id || null,
+      timestamp: Date.now(),
+    });
   };
 
   const dismissViolation = () => {
@@ -450,6 +506,7 @@ export default function ExamClient({
     forceSubmitCalledRef.current = false;
     if (violationRafRef.current) cancelAnimationFrame(violationRafRef.current);
     setShowViolationModal(false);
+    resumeTimer();
     enterFullscreen();
   };
 
@@ -472,14 +529,7 @@ export default function ExamClient({
     setShowEntryScreen(false);
   };
 
-  // ── Mark visited ──────────────────────────────────────
-  useEffect(() => {
-    if (currentQuestion) {
-      setVisited((prev) => new Set([...prev, currentQuestion.id]));
-    }
-  }, [currentIndex, currentQuestion]);
-
-  // ── Auto-save ─────────────────────────────────────────
+  // ── Auto-save (NEW: Timing logs added) ────────────────────────────────
   const saveAnswers = useCallback(
     async (force = false) => {
       if (!force && isSaving) return;
@@ -492,6 +542,8 @@ export default function ExamClient({
             answers,
             markedForReview: [...markedForReview],
             visited: [...visited],
+            timingData: getTimingData(), // Timing Array Sync
+            activeTime: getActiveTime(), // Accumulative ms Sync
           }),
         });
         setLastSaved(new Date());
@@ -501,7 +553,7 @@ export default function ExamClient({
         setIsSaving(false);
       }
     },
-    [answers, markedForReview, visited, test.id, attempt.id, isSaving],
+    [answers, markedForReview, visited, test.id, attempt.id, isSaving, getTimingData, getActiveTime],
   );
 
   useEffect(() => {
@@ -523,7 +575,7 @@ export default function ExamClient({
     return () => window.removeEventListener("keydown", handleKey);
   }, [questions.length, examStarted, currentIndex, currentSectionIndex]);
 
-  // ── Answer handlers ───────────────────────────────────
+  // ── Answer handlers (NEW: Hooked to Timer) ───────────
   const handleAnswer = (questionId, answer) => {
     setAnswers((prev) => {
       if (answer === null || answer === undefined || answer === "") {
@@ -533,6 +585,7 @@ export default function ExamClient({
       }
       return { ...prev, [questionId]: answer };
     });
+    setTimerAnswer(questionId, answer);
   };
 
   const toggleMarkForReview = (questionId) => {
@@ -542,20 +595,21 @@ export default function ExamClient({
       else newSet.add(questionId);
       return newSet;
     });
+    toggleTimerReview(questionId);
   };
 
   const clearAnswer = (questionId) => handleAnswer(questionId, null);
 
   const goToQuestion = (index) => {
-    // In sequential mode, block navigation to future sections
     if (!allowSectionSwitching && hasSections) {
       const targetSectionIdx = getSectionIndexForQuestion(
         index,
         sections,
         sectionQuestionMap,
       );
-      if (targetSectionIdx > unlockedUpTo) return; // silently block
+      if (targetSectionIdx > unlockedUpTo) return;
     }
+    stopCurrentSession();
     setCurrentIndex(index);
     if (window.innerWidth < 1024) setShowPalette(false);
   };
@@ -563,8 +617,6 @@ export default function ExamClient({
   // ── Section navigation ────────────────────────────────
   const goToSection = (sectionIdx) => {
     if (!hasSections) return;
-
-    // Sequential: can't jump ahead unless unlocked
     if (!allowSectionSwitching && sectionIdx > unlockedUpTo) return;
 
     const startIdx = getSectionStartIndex(
@@ -572,6 +624,7 @@ export default function ExamClient({
       sections,
       sectionQuestionMap,
     );
+    stopCurrentSession();
     setCurrentSectionIndex(sectionIdx);
     setCurrentIndex(startIdx);
     if (window.innerWidth < 1024) setShowPalette(false);
@@ -580,14 +633,13 @@ export default function ExamClient({
   // ── goNext: respects section boundaries in sequential mode ──
   const goNext = () => {
     saveAnswers();
+    stopCurrentSession();
 
     if (!hasSections || allowSectionSwitching) {
-      // Free switching or no sections: just go to next question
       setCurrentIndex((p) => Math.min(p + 1, questions.length - 1));
       return;
     }
 
-    // Sequential mode: check if we're at the end of the current section
     const sectionEndIdx = getSectionEndIndex(
       currentSectionIndex,
       sections,
@@ -595,24 +647,20 @@ export default function ExamClient({
     );
 
     if (currentIndex < sectionEndIdx) {
-      // Still within section — normal next
       setCurrentIndex((p) => p + 1);
     } else {
-      // At end of section — check if section is complete to unlock next
       const nextSectionIdx = currentSectionIndex + 1;
       if (nextSectionIdx < sections.length) {
         if (isSectionComplete(currentSectionIndex)) {
-          // Unlock and move to next section
           setUnlockedUpTo((prev) => Math.max(prev, nextSectionIdx));
           goToSection(nextSectionIdx);
         }
-        // else: stay here, UI will show "complete section first" hint
       }
-      // If last section, do nothing (Submit button handles it)
     }
   };
 
   const goPrev = () => {
+    stopCurrentSession();
     setCurrentIndex((p) => Math.max(p - 1, 0));
   };
 
@@ -626,10 +674,11 @@ export default function ExamClient({
   const isLastSection = currentSectionIndex === sections.length - 1;
   const isLastQuestion = currentIndex === questions.length - 1;
 
-  // ── Submit ────────────────────────────────────────────
+  // ── Submit (NEW: Final timing blocks integrated) ──
   const handleSubmit = async () => {
     setIsSubmitting(true);
     setError("");
+    stopCurrentSession();
     try {
       const res = await fetch(
         `/api/tests/${test.id}/attempt/${attempt.id}/submit`,
@@ -641,6 +690,8 @@ export default function ExamClient({
             markedForReview: [...markedForReview],
             visited: [...visited],
             tabSwitchCount,
+            timingData: getTimingData(), // Timing statistics finalized
+            activeTime: getActiveTime(), // Total milliseconds completed
           }),
         },
       );
@@ -664,7 +715,7 @@ export default function ExamClient({
 
   const handleTimeUp = useCallback(async () => {
     await handleSubmit();
-  }, [answers, markedForReview, visited]);
+  }, [answers, markedForReview, visited, getTimingData, getActiveTime]);
 
   // ── Stats ─────────────────────────────────────────────
   const answeredCount = Object.keys(answers).length;
@@ -798,16 +849,26 @@ export default function ExamClient({
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {currentQuestion ? (
-              <QuestionDisplay
-                question={currentQuestion}
-                questionNumber={displayNumber}
-                totalQuestions={displayTotal}
-                selectedAnswer={answers[currentQuestion.id]}
-                isMarked={markedForReview.has(currentQuestion.id)}
-                onAnswer={(answer) => handleAnswer(currentQuestion.id, answer)}
-                onToggleMark={() => toggleMarkForReview(currentQuestion.id)}
-                onClear={() => clearAnswer(currentQuestion.id)}
-              />
+              <div className="space-y-4">
+                {/* Peer Benchmarking Widget */}
+                <QuestionBenchmark
+                  getCurrentTimeMs={getCurrentQuestionTime}
+                  benchmark={benchmarks[currentQuestion.id]}
+                  hasAnswered={answers[currentQuestion.id] !== undefined}
+                  mode="live"
+                />
+
+                <QuestionDisplay
+                  question={currentQuestion}
+                  questionNumber={displayNumber}
+                  totalQuestions={displayTotal}
+                  selectedAnswer={answers[currentQuestion.id]}
+                  isMarked={markedForReview.has(currentQuestion.id)}
+                  onAnswer={(answer) => handleAnswer(currentQuestion.id, answer)}
+                  onToggleMark={() => toggleMarkForReview(currentQuestion.id)}
+                  onClear={() => clearAnswer(currentQuestion.id)}
+                />
+              </div>
             ) : (
               <div className="text-center text-gray-500 mt-20">
                 No questions found
@@ -879,7 +940,7 @@ export default function ExamClient({
           error={error}
           onConfirm={handleSubmit}
           onCancel={() => setShowSubmitModal(false)}
-          sections={hasSections ? sections : undefined} // ✅ ADD
+          sections={hasSections ? sections : undefined}
           sectionQuestionMap={sectionQuestionMap}
         />
       )}
@@ -977,7 +1038,6 @@ function RestrictionItem({ icon, text }) {
 }
 
 // ── Exam Top Bar ──────────────────────────────────────────
-// Section tabs live here on desktop
 function ExamTopBar({
   test,
   timeRemainingSeconds,
@@ -1018,7 +1078,7 @@ function ExamTopBar({
           </h1>
           <div className="flex items-center gap-3 text-xs text-gray-500">
             {isSaving ? (
-              <span className="text-blue-500">💾 Saving...</span>
+              <span className="text-blue-500 animate-pulse">💾 Saving...</span>
             ) : lastSaved ? (
               <span className="text-green-600 dark:text-green-400">
                 ✓ Saved {lastSaved.toLocaleTimeString("en-IN")}
@@ -1130,7 +1190,6 @@ function BottomNav({
   currentSectionName,
   nextSectionName,
 }) {
-  // Determine what the Next button should do/show
   const showNextSection =
     hasSections && !allowSectionSwitching && isAtSectionEnd && !isLastSection;
   const showSubmit =
@@ -1139,7 +1198,6 @@ function BottomNav({
 
   return (
     <div className="bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 px-4 py-3 flex-shrink-0">
-      {/* Sequential mode: section-end hint */}
       {showNextSection && !currentSectionComplete && (
         <div className="mb-2 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-700 dark:text-amber-400 text-center">
           ⚠️ Answer all questions in <strong>{currentSectionName}</strong> to

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser, hasActivePremium } from "@/lib/session";
+import { getBenchmarks } from "@/lib/benchmark";
+import { getRestoredTimingState } from "@/lib/question-timing";
 
 export async function POST(request, { params }) {
   try {
@@ -65,7 +67,9 @@ export async function POST(request, { params }) {
       );
     }
 
-    // Check for existing in-progress attempt
+    const allQuestionIds = test.testQuestions.map((tq) => tq.questionId);
+
+    // Check for existing in-progress attempt (Resume attempt flow)
     const existingAttempt = await db.testAttempt.findFirst({
       where: {
         userId: user.id,
@@ -75,7 +79,17 @@ export async function POST(request, { params }) {
     });
 
     if (existingAttempt) {
-      return NextResponse.json({ attempt: existingAttempt });
+      // Preload peer benchmarks and restore previous timing/visit state
+      const [benchmarks, restoredTiming] = await Promise.all([
+        getBenchmarks(allQuestionIds),
+        getRestoredTimingState(existingAttempt.id),
+      ]);
+
+      return NextResponse.json({
+        attempt: existingAttempt,
+        benchmarks,
+        restoredTiming,
+      });
     }
 
     // Check max attempts
@@ -117,7 +131,14 @@ export async function POST(request, { params }) {
       },
     });
 
-    return NextResponse.json({ attempt });
+    // Fetch peer benchmarks for fresh attempt
+    const benchmarks = await getBenchmarks(allQuestionIds);
+
+    return NextResponse.json({
+      attempt,
+      benchmarks,
+      restoredTiming: {},
+    });
   } catch (error) {
     console.error("Start test error:", error);
     return NextResponse.json(

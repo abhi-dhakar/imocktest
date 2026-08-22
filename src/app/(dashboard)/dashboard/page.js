@@ -47,6 +47,11 @@ export default async function DashboardPage() {
             examId: true,
           },
         },
+        violations: {
+          select: {
+            count: true,
+          },
+        },
       },
     }),
 
@@ -141,8 +146,26 @@ export default async function DashboardPage() {
     attempts.map((a) => new Date(a.submittedAt)),
   );
 
+  // ── NEW: Advanced Relational Metrics ──
+  const totalCorrect = attempts.reduce((s, a) => s + (a.totalCorrect || 0), 0);
+  const totalWrong = attempts.reduce((s, a) => s + (a.totalWrong || 0), 0);
+  const cumulativeAccuracy =
+    totalCorrect + totalWrong > 0
+      ? Math.round((totalCorrect / (totalCorrect + totalWrong)) * 100)
+      : 0;
+
+  const totalFocusedTimeMins = Math.round(
+    attempts.reduce((sum, a) => {
+      // Use activeTime milliseconds if tracked; fallback to totalTimeTaken in seconds
+      if (a.activeTime != null) {
+        return sum + (a.activeTime / 1000);
+      }
+      return sum + (a.totalTimeTaken || 0);
+    }, 0) / 60
+  );
+
   return (
-    <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6 pb-4 md:pb-2">
+    <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6 pb-4 md:pb-2 select-none">
       {/* =====================================================
           WELCOME HEADER
       ====================================================== */}
@@ -235,10 +258,10 @@ export default async function DashboardPage() {
         />
 
         <StatCard
-          icon="/staticIcons/average-score.webp"
-          label="Avg Score"
-          value={`${avgScore}%`}
-          sub="across all tests"
+          icon="/staticIcons/accuracy.webp"
+          label="Accuracy"
+          value={`${cumulativeAccuracy}%`}
+          sub="across correct / wrong"
           color="purple"
         />
       </div>
@@ -308,7 +331,7 @@ export default async function DashboardPage() {
 
                   return (
                     <Link
-                      key={attempt.id}
+                      key={`recent-att-${attempt.id}`}
                       href={`/dashboard/tests/${attempt.test.id}/result/${attempt.id}`}
                       className="flex items-center gap-3 p-3.5 sm:p-4 hover:bg-gray-50 dark:hover:bg-slate-800/50 active:bg-gray-100 dark:active:bg-slate-800 transition-colors"
                     >
@@ -325,7 +348,7 @@ export default async function DashboardPage() {
                           {attempt.test.title}
                         </p>
 
-                        <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5 truncate">
+                        <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5 truncate font-mono">
                           {formatDate(attempt.submittedAt)} •{" "}
                           {attempt.score}/{attempt.test.totalMarks} marks
                         </p>
@@ -427,7 +450,7 @@ export default async function DashboardPage() {
                       : 0;
 
                   return (
-                    <div key={level.id}>
+                    <div key={`level-prog-${level.id}`}>
                       <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <CloudinaryImage
@@ -459,11 +482,11 @@ export default async function DashboardPage() {
                       </div>
 
                       <div className="flex justify-between mt-1">
-                        <span className="text-[10px] text-gray-400">
+                        <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wide">
                           Progress
                         </span>
 
-                        <span className="text-[10px] font-semibold text-gray-500">
+                        <span className="text-[10px] font-bold text-gray-500">
                           {progress}%
                         </span>
                       </div>
@@ -484,6 +507,7 @@ export default async function DashboardPage() {
 
             <div className="space-y-1">
               <PerfRow
+                key="perf-best-score"
                 label="Best Score"
                 value={`${bestScore}%`}
                 icon="/staticIcons/best-score.webp"
@@ -491,6 +515,7 @@ export default async function DashboardPage() {
               />
 
               <PerfRow
+                key="perf-avg-score"
                 label="Avg Score"
                 value={`${avgScore}%`}
                 icon="/staticIcons/average-score.webp"
@@ -498,6 +523,7 @@ export default async function DashboardPage() {
               />
 
               <PerfRow
+                key="perf-tests-done"
                 label="Tests Done"
                 value={uniqueTestsAttempted}
                 icon="/staticIcons/completed.webp"
@@ -505,9 +531,10 @@ export default async function DashboardPage() {
               />
 
               <PerfRow
-                label="Day Streak"
-                value={`${streak} days`}
-                icon="/staticIcons/streak.webp"
+                key="perf-total-time"
+                label="Study Focus"
+                value={`${totalFocusedTimeMins} mins`}
+                icon="/staticIcons/time-spend.webp"
                 color="text-orange-600"
               />
             </div>

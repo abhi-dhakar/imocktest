@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import {
+  validateTimingData,
+  upsertQuestionAttempts,
+} from "@/lib/question-timing";
 
 export async function POST(request, { params }) {
   try {
@@ -11,12 +15,17 @@ export async function POST(request, { params }) {
 
     const { id, attemptId } = await params;
     const body = await request.json();
-    const { answers, markedForReview, visited } = body;
+    const { answers, markedForReview, visited, timingData, activeTime } = body;
 
-    // Verify ownership
+    // Verify ownership and fetch current responses in a single query
     const attempt = await db.testAttempt.findUnique({
       where: { id: attemptId },
-      select: { userId: true, status: true, testId: true },
+      select: {
+        userId: true,
+        status: true,
+        testId: true,
+        responses: true,
+      },
     });
 
     if (!attempt) {
@@ -34,23 +43,34 @@ export async function POST(request, { params }) {
       );
     }
 
-    // Update responses
-    const currentResponses = await db.testAttempt.findUnique({
-      where: { id: attemptId },
-      select: { responses: true },
-    });
-
+    // Update responses JSON (backward compatibility)
     const updatedResponses = {
-      ...(currentResponses?.responses || {}),
-      answers: answers || {},
-      markedForReview: markedForReview || [],
-      visited: visited || [],
+      ...(attempt.responses || {}),
+      answers: answers ?? attempt.responses?.answers ?? {},
+      markedForReview: markedForReview ?? attempt.responses?.markedForReview ?? [],
+      visited: visited ?? attempt.responses?.visited ?? [],
     };
+
+    const updateData = {
+      responses: updatedResponses,
+    };
+
+    if (typeof activeTime === "number" && activeTime >= 0) {
+      updateData.activeTime = Math.round(activeTime);
+    }
 
     await db.testAttempt.update({
       where: { id: attemptId },
-      data: { responses: updatedResponses },
+      data: updateData,
     });
+
+    // Upsert structured question timing & visit statistics if provided
+    if (timingData && Array.isArray(timingData)) {
+      const validated = validateTimingData(timingData, attemptId);
+      if (validated.length > 0) {
+        await upsertQuestionAttempts(attemptId, validated);
+      }
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {

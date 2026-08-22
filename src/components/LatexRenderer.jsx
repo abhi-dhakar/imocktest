@@ -104,27 +104,24 @@ export default function LatexRenderer({ text, block = false, className = "" }) {
 
   const segments = parseLatex(String(text));
 
-  // If only one plain text segment - render simply
   if (segments.length === 1 && segments[0].type === "text") {
     const Tag = block ? "div" : "span";
     return <Tag className={className}>{segments[0].value}</Tag>;
   }
 
-  // Mixed content
   const Wrapper = block ? "div" : "span";
 
   return (
     <Wrapper className={`leading-relaxed ${className}`}>
       {segments.map((seg, i) => {
         if (seg.type === "text") {
-          // Preserve whitespace and newlines within text segments
           return (
-            <span key={i} style={{ whiteSpace: "pre-wrap" }}>
+            <span key={`text-seg-${i}`} style={{ whiteSpace: "pre-wrap" }}>
               {seg.value}
             </span>
           );
         }
-        return <SafeMath key={i} type={seg.type} value={seg.value} />;
+        return <SafeMath key={`math-seg-${i}`} type={seg.type} value={seg.value} />;
       })}
     </Wrapper>
   );
