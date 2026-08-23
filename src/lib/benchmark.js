@@ -124,8 +124,8 @@ export async function getBenchmarks(questionIds) {
   const benchmarkMap = {};
   for (const s of stats) {
     benchmarkMap[s.questionId] = {
-      medianTime: Math.round(s.medianTime || 0),
-      averageTime: Math.round(s.averageTime || 0),
+      medianTime: s.medianTime != null ? Math.round(s.medianTime) : null,
+      averageTime: s.averageTime != null ? Math.round(s.averageTime) : null,
       attemptCount: s.attemptCount,
       correctAnswerRate: s.correctAnswerRate
         ? Math.round(s.correctAnswerRate * 100)

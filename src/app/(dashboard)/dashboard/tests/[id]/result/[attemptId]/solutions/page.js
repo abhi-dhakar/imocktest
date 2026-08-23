@@ -135,14 +135,15 @@ export default async function SolutionsPage({ params }) {
   const benchmarkMap = {};
   for (const b of benchmarks) {
     benchmarkMap[b.questionId] = {
-      medianTime: Math.round(b.medianTime || 0),
-      averageTime: Math.round(b.averageTime || 0),
+      medianTime: b.medianTime != null ? Math.round(b.medianTime) : null,
+      averageTime: b.averageTime != null ? Math.round(b.averageTime) : null,
       attemptCount: b.attemptCount,
       correctAnswerRate: b.correctAnswerRate
         ? Math.round(b.correctAnswerRate * 100)
         : null,
     };
   }
+
 
   return (
     <SolutionsClient

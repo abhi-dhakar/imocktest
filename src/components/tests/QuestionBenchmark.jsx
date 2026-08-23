@@ -25,9 +25,8 @@ export default function QuestionBenchmark({
     return () => clearInterval(interval);
   }, [getCurrentTimeMs, mode]);
 
-  if (!benchmark || !benchmark.medianTime || benchmark.attemptCount < 30) {
-    return null;
-  }
+  // Always show user time; only hide peer median if benchmark is unavailable or has insufficient data
+  const hasPeerData = benchmark && benchmark.medianTime && benchmark.attemptCount >= 30;
 
   const formatTime = (ms) => {
     const totalSeconds = Math.floor(ms / 1000);
@@ -36,21 +35,27 @@ export default function QuestionBenchmark({
     return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   };
 
-  const diffMs = displayTime - benchmark.medianTime;
-  const diffSeconds = Math.abs(Math.round(diffMs / 1000));
+  const diffMs = hasPeerData ? displayTime - benchmark.medianTime : 0;
   const isSlower = diffMs > 0;
-  const isSignificant = Math.abs(diffMs) > benchmark.medianTime * 0.3;
+  const isSignificant = hasPeerData
+    ? Math.abs(diffMs) > benchmark.medianTime * 0.3
+    : false;
+
 
   if (mode === "live") {
     return (
       <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 opacity-80 mt-1 select-none">
         <span>⏱ {formatTime(displayTime)}</span>
-        <span className="text-gray-300 dark:text-slate-800">|</span>
-        <span>Typical ~{formatTime(benchmark.medianTime)}</span>
-        {isSignificant && isSlower && (
-          <span className="text-amber-500 dark:text-amber-400 ml-1">
-            slightly slower
-          </span>
+        {hasPeerData && (
+          <>
+            <span className="text-gray-300 dark:text-slate-600">|</span>
+            <span>Typical ~{formatTime(benchmark.medianTime)}</span>
+            {isSignificant && isSlower && (
+              <span className="text-amber-500 dark:text-amber-400 ml-1">
+                slightly slower
+              </span>
+            )}
+          </>
         )}
       </div>
     );
