@@ -11,7 +11,9 @@ export default function CircularProgress({
 }) {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (Math.min(percent, 100) / 100) * circumference;
+  const safePct = Math.min(Math.max(percent ?? 0, 0), 100);
+  const offset = circumference - (safePct / 100) * circumference;
+
 
   return (
     <div className="relative" style={{ width: size, height: size }}>

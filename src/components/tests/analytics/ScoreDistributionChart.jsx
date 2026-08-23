@@ -1,12 +1,45 @@
 "use client";
 
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  Tooltip,
+  ResponsiveContainer,
+  Cell,
+  LabelList,
+} from "recharts";
+
+function CustomTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  const data = payload[0].payload;
+  return (
+    <div className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-4 py-2.5 shadow-xl text-sm">
+      <div className="font-bold text-gray-700 dark:text-gray-200 mb-1">
+        Range: {data.range}
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-gray-600 dark:text-gray-400">Students:</span>
+        <span className="font-extrabold text-gray-900 dark:text-gray-100">
+          {data.count}
+        </span>
+      </div>
+      {data.isUser && (
+        <div className="mt-1 text-xs font-bold text-primary uppercase tracking-wide">
+          Your Score Range
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ScoreDistributionChart({ distribution, userPercent }) {
   if (!distribution?.length) return null;
 
-  const maxCount = Math.max(...distribution.map((d) => d.count), 1);
-  const userBucket = distribution.findIndex(
-    (d) => userPercent >= d.min && userPercent < d.max,
-  );
+  const data = distribution.map((d) => ({
+    ...d,
+    isUser: userPercent >= d.min && userPercent < d.max,
+  }));
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6">
@@ -17,49 +50,47 @@ export default function ScoreDistributionChart({ distribution, userPercent }) {
         How students scored on this test — your bucket is highlighted
       </p>
 
-      <div className="flex items-end justify-between gap-2 h-48 mb-3">
-        {distribution.map((bucket, idx) => {
-          const height = (bucket.count / maxCount) * 100;
-          const isUser = idx === userBucket;
-          return (
-            <div key={bucket.range} className="flex-1 flex flex-col items-center gap-2">
-              <div className="text-xs font-bold text-gray-600 dark:text-gray-400">
-                {bucket.count}
-              </div>
-              <div className="w-full flex-1 flex items-end">
-                <div
-                  className={`w-full rounded-t-lg transition-all duration-700 ${
-                    isUser
-                      ? "bg-gradient-to-t from-primary to-blue-400 shadow-lg shadow-primary/30"
-                      : "bg-gradient-to-t from-gray-300 to-gray-200 dark:from-slate-700 dark:to-slate-600"
-                  }`}
-                  style={{ height: `${Math.max(height, 4)}%` }}
-                />
-              </div>
-              {isUser && (
-                <div className="text-[10px] font-bold text-primary uppercase tracking-wide">
-                  You
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="flex justify-between gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
-        {distribution.map((bucket, idx) => (
-          <div
-            key={bucket.range}
-            className={`flex-1 text-center text-[10px] font-semibold ${
-              idx === userBucket
-                ? "text-primary"
-                : "text-gray-500 dark:text-gray-400"
-            }`}
-          >
-            {bucket.range}
-          </div>
-        ))}
-      </div>
+      <ResponsiveContainer width="100%" height={220}>
+        <BarChart data={data} margin={{ top: 20, right: 0, bottom: 0, left: 0 }} barCategoryGap="10%">
+          <XAxis
+            dataKey="range"
+            axisLine={false}
+            tickLine={false}
+            tick={({ x, y, payload }) => {
+              const item = data.find((d) => d.range === payload.value);
+              const isUser = item?.isUser;
+              return (
+                <text
+                  x={x}
+                  y={y + 12}
+                  textAnchor="middle"
+                  fill={isUser ? "#2563eb" : "#64748b"}
+                  fontSize={10}
+                  fontWeight={isUser ? 800 : 600}
+                >
+                  {payload.value}
+                </text>
+              );
+            }}
+          />
+          <Tooltip cursor={{ fill: "rgba(148,163,184,0.08)" }} content={<CustomTooltip />} />
+          <Bar dataKey="count" radius={[6, 6, 0, 0]} animationDuration={800}>
+            {data.map((entry) => (
+              <Cell
+                key={`cell-${entry.range}`}
+                fill={entry.isUser ? "#2563eb" : "#cbd5e1"}
+              />
+            ))}
+            <LabelList
+              dataKey="count"
+              position="top"
+              fill="#475569"
+              fontSize={11}
+              fontWeight={700}
+            />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
     </div>
   );
-}
+}

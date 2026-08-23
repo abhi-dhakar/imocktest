@@ -8,7 +8,10 @@ import ScoreDistributionChart from "./analytics/ScoreDistributionChart";
 import PerformanceRadar from "./analytics/PerformanceRadar";
 import CircularProgress from "./analytics/CircularProgress";
 import SolutionsViewer from "./SolutionsViewer";
-
+import AnswerPieChart from "./analytics/AnswerPieChart";
+import ComparisonBarChart from "./analytics/ComparisonBarChart";
+import AttemptTrendChart from "./analytics/AttemptTrendChart";
+import SectionBreakdownChart from "./analytics/SectionBreakdownChart";
 export default function ResultClient({
   attempt,
   test,
@@ -234,61 +237,15 @@ export default function ResultClient({
 
           {/* Performance Breakdown Chart */}
           <div className="grid md:grid-cols-2 gap-6">
-            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6">
-              <h3 className="font-heading text-lg font-bold mb-4">
-                Answer Breakdown
-              </h3>
-              <div className="space-y-3">
-                <ProgressBar
-                  label="Correct"
-                  value={attempt.totalCorrect || 0}
-                  total={testQuestions.length}
-                  color="bg-green-500"
-                />
-                <ProgressBar
-                  label="Wrong"
-                  value={attempt.totalWrong || 0}
-                  total={testQuestions.length}
-                  color="bg-red-500"
-                />
-                <ProgressBar
-                  label="Skipped"
-                  value={attempt.totalSkipped || 0}
-                  total={testQuestions.length}
-                  color="bg-gray-400"
-                />
-              </div>
-            </div>
+            <AnswerPieChart
+              correct={attempt.totalCorrect || 0}
+              wrong={attempt.totalWrong || 0}
+              skipped={attempt.totalSkipped || 0}
+              total={testQuestions.length}
+            />
 
             {/* Comparison with Toppers */}
-            {topperStats && (
-              <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6">
-                <h3 className="font-heading text-lg font-bold mb-4">
-                  You vs Others
-                </h3>
-                <div className="space-y-4">
-                  <ComparisonBar
-                    label="Your Score"
-                    value={percent}
-                    color="bg-primary"
-                    isYou
-                  />
-                  <ComparisonBar
-                    label="Average"
-                    value={topperStats.avgPercent}
-                    color="bg-gray-400"
-                  />
-                  <ComparisonBar
-                    label="Topper"
-                    value={topperStats.topPercent}
-                    color="bg-yellow-500"
-                  />
-                  <p className="text-xs text-gray-500 mt-3 pt-3 border-t border-gray-100 dark:border-slate-800">
-                    Based on {topperStats.totalUsers} student attempts
-                  </p>
-                </div>
-              </div>
-            )}
+            <ComparisonBarChart percent={percent} topperStats={topperStats} />
           </div>
 
           {/* Tab Switch Warning */}
@@ -308,49 +265,11 @@ export default function ResultClient({
           )}
 
           {/* Previous Attempts */}
-          {previousAttempts.length > 0 && (
-            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6">
-              <h3 className="font-heading text-lg font-bold mb-4">
-                Previous Attempts
-              </h3>
-              <div className="space-y-2">
-                {previousAttempts.map((prev, i) => {
-                  const prevPercent = (prev.score / test.totalMarks) * 100;
-                  const diff = percent - prevPercent;
-                  return (
-                    <div
-                      key={prev.id}
-                      className="flex items-center gap-4 p-3 rounded-xl bg-gray-50 dark:bg-slate-800/50"
-                    >
-                      <div className="h-10 w-10 rounded-full bg-primary/10 text-primary font-bold text-sm flex items-center justify-center">
-                        #{previousAttempts.length - i}
-                      </div>
-                      <div className="flex-1">
-                        <div className="font-semibold text-sm">
-                          {prev.score}/{test.totalMarks} ({Math.round(prevPercent)}%)
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {new Date(prev.submittedAt).toLocaleString("en-IN")}
-                        </div>
-                      </div>
-                      <div
-                        className={`text-xs font-bold ${
-                          diff > 0
-                            ? "text-green-600"
-                            : diff < 0
-                              ? "text-red-600"
-                              : "text-gray-500"
-                        }`}
-                      >
-                        {diff > 0 ? `📈 +${diff.toFixed(1)}%` :
-                         diff < 0 ? `📉 ${diff.toFixed(1)}%` : "➖ Same"}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <AttemptTrendChart
+            previousAttempts={previousAttempts}
+            currentPercent={percent}
+            totalMarks={totalMarks}
+          />
         </div>
       )}
 
@@ -377,10 +296,12 @@ export default function ResultClient({
       {activeTab === "sections" && hasSections && (
         <div className="space-y-6">
           <PerformanceRadar sectionStats={sectionStats} />
+          
+          <SectionBreakdownChart sectionStats={sectionStats} />
 
           <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800">
-              <h3 className="font-heading text-lg font-bold">Section Breakdown</h3>
+              <h3 className="font-heading text-lg font-bold">Section Breakdown Details</h3>
             </div>
             <div className="divide-y divide-gray-100 dark:divide-slate-800">
               {sectionStats.map(
@@ -545,50 +466,7 @@ function MetricCard({ icon, label, value, subvalue, color = "default" }) {
   );
 }
 
-function ProgressBar({ label, value, total, color }) {
-  const percent = total > 0 ? (value / total) * 100 : 0;
-  return (
-    <div>
-      <div className="flex justify-between text-xs mb-1.5">
-        <span className="font-semibold text-gray-700 dark:text-gray-300">
-          {label}
-        </span>
-        <span className="text-gray-500">
-          {value} / {total}
-        </span>
-      </div>
-      <div className="h-3 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
-        <div
-          className={`h-full ${color} rounded-full transition-all duration-700`}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-    </div>
-  );
-}
 
-function ComparisonBar({ label, value, color, isYou }) {
-  return (
-    <div>
-      <div className="flex justify-between text-xs mb-1.5">
-        <span className={`font-semibold ${
-          isYou ? "text-primary" : "text-gray-700 dark:text-gray-300"
-        }`}>
-          {label} {isYou && "(You)"}
-        </span>
-        <span className="text-gray-700 dark:text-gray-300 font-bold">
-          {value.toFixed(1)}%
-        </span>
-      </div>
-      <div className="h-3 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
-        <div
-          className={`h-full ${color} rounded-full transition-all duration-700`}
-          style={{ width: `${Math.min(value, 100)}%` }}
-        />
-      </div>
-    </div>
-  );
-}
 
 function StatPill({ label, value, total, color }) {
   return (
