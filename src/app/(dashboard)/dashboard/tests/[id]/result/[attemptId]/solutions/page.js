@@ -149,6 +149,11 @@ export default async function SolutionsPage({ params }) {
     <SolutionsClient
       test={test}
       attempt={attempt}
+      user={{
+        name: user.name,
+        image: user.image,
+        rollNo: user.rollNo || "Not Assigned",
+      }}
       questions={questions}
       savedResponses={responses}
       questionAttemptMap={questionAttemptMap}

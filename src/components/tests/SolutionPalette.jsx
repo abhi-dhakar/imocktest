@@ -1,239 +1,334 @@
 "use client";
 
+import { useMemo } from "react";
+
+function isCorrectCheck(question, userAnswer) {
+  if (userAnswer === undefined || userAnswer === null) return false;
+  const correct = question.correctAnswer;
+
+  if (["MCQ", "ASSERTION_REASON", "CASE_STUDY"].includes(question.type)) {
+    return String(userAnswer) === String(correct);
+  }
+  if (["INTEGER", "NUMERICAL"].includes(question.type)) {
+    return parseFloat(userAnswer) === parseFloat(correct);
+  }
+  if (question.type === "MULTIPLE_CORRECT") {
+    const userArr = Array.isArray(userAnswer)
+      ? [...userAnswer].sort()
+      : [userAnswer].sort();
+    const correctArr = Array.isArray(correct)
+      ? [...correct].sort()
+      : [correct].sort();
+    return JSON.stringify(userArr) === JSON.stringify(correctArr);
+  }
+  if (question.type === "MATCH_THE_FOLLOWING") {
+    return JSON.stringify(userAnswer) === JSON.stringify(correct);
+  }
+  return String(userAnswer) === String(correct);
+}
+
+function getSolutionStatus(question, answers, questionAttemptMap) {
+  const id = question.id;
+  const ans = answers[id];
+  const attempted = ans !== undefined && ans !== null;
+  const isCorrect = isCorrectCheck(question, ans);
+  const isMarked = Boolean(questionAttemptMap[id]?.markedForReview);
+
+  if (attempted && isMarked) {
+    return isCorrect ? "correct-marked" : "wrong-marked";
+  }
+  if (attempted) {
+    return isCorrect ? "correct" : "wrong";
+  }
+  if (isMarked) return "marked";
+  return "skipped";
+}
+
 export default function SolutionPalette({
   questions,
   answers,
-  questionAttemptMap,
+  questionAttemptMap = {},
   currentIndex,
   onGoToQuestion,
   onClose,
+  user,
+  onOpenQuestionPaper,
+  onExit,
   sections,
-  currentSectionIndex,
+  currentSectionIndex = 0,
   sectionQuestionMap,
-  stats,
   filter,
-  filteredIndices,
+  filteredIndices = [],
 }) {
   const hasSections = sections && sections.length > 0 && sectionQuestionMap;
 
-  function isCorrect(question, userAnswer) {
-    if (userAnswer === undefined || userAnswer === null) return false;
-    const correct = question.correctAnswer;
+  let gridQuestions = questions;
+  let gridOffset = 0;
+  let activeSection = null;
 
-    if (["MCQ", "ASSERTION_REASON", "CASE_STUDY"].includes(question.type)) {
-      return String(userAnswer) === String(correct);
+  if (hasSections) {
+    activeSection = sections[currentSectionIndex];
+    if (activeSection) {
+      gridQuestions = sectionQuestionMap.get(activeSection.id) || [];
+      for (let i = 0; i < currentSectionIndex; i++) {
+        gridOffset += (sectionQuestionMap.get(sections[i].id) || []).length;
+      }
     }
-    if (["INTEGER", "NUMERICAL"].includes(question.type)) {
-      return parseFloat(userAnswer) === parseFloat(correct);
-    }
-    if (question.type === "MULTIPLE_CORRECT") {
-      const ua = Array.isArray(userAnswer) ? [...userAnswer].sort() : [userAnswer].sort();
-      const ca = Array.isArray(correct) ? [...correct].sort() : [correct].sort();
-      return JSON.stringify(ua) === JSON.stringify(ca);
-    }
-    if (question.type === "MATCH_THE_FOLLOWING") {
-      return JSON.stringify(userAnswer) === JSON.stringify(correct);
-    }
-    return String(userAnswer) === String(correct);
   }
 
-  function getStatusColor(question, isCurrent, isInFilter) {
-    const ans = answers[question.id];
-    const attempted = ans !== undefined && ans !== null;
-    const correct = isCorrect(question, ans);
-    const marked = questionAttemptMap[question.id]?.markedForReview;
+  // Calculate TCS iON stats for solutions
+  const stats = useMemo(() => {
+    let correct = 0;
+    let wrong = 0;
+    let skipped = 0;
+    let marked = 0;
+    let correctMarked = 0;
+    let wrongMarked = 0;
 
-    if (isCurrent) {
-      return "bg-primary text-white ring-4 ring-primary/30 scale-110 z-10";
+    const list = hasSections ? gridQuestions : questions;
+
+    for (const q of list) {
+      const ans = answers[q.id];
+      const attempted = ans !== undefined && ans !== null;
+      const isCorrect = isCorrectCheck(q, ans);
+      const isMkd = Boolean(questionAttemptMap[q.id]?.markedForReview);
+
+      if (attempted && isMkd) {
+        if (isCorrect) correctMarked++;
+        else wrongMarked++;
+        marked++;
+      } else if (attempted) {
+        if (isCorrect) correct++;
+        else wrong++;
+      } else if (isMkd) {
+        marked++;
+        skipped++;
+      } else {
+        skipped++;
+      }
     }
 
-    if (!isInFilter) {
-      return "bg-gray-100 dark:bg-slate-800 text-gray-400 opacity-40";
-    }
+    return {
+      correct: correct + correctMarked,
+      wrong: wrong + wrongMarked,
+      skipped,
+      marked,
+      correctMarked,
+      wrongMarked,
+    };
+  }, [hasSections, gridQuestions, questions, answers, questionAttemptMap]);
 
-    if (!attempted) {
-      return marked
-        ? "bg-purple-500 text-white"
-        : "bg-gray-300 dark:bg-slate-700 text-gray-600 dark:text-gray-300";
-    }
-
-    if (correct) {
-      return marked
-        ? "bg-green-600 text-white ring-2 ring-purple-500"
-        : "bg-green-500 text-white";
-    }
-
-    return marked
-      ? "bg-red-600 text-white ring-2 ring-purple-500"
-      : "bg-red-500 text-white";
-  }
+  const padNumber = (n) => String(n).padStart(2, "0");
 
   return (
-    <>
-      {/* Overlay for mobile */}
-      <div
-        className="lg:hidden fixed inset-0 bg-black/50 z-40"
-        onClick={onClose}
-      />
+    <div className="w-full lg:w-80 bg-white dark:bg-slate-900 border-l border-gray-200 dark:border-slate-800 flex flex-col h-full overflow-hidden select-none font-sans">
+      {/* ── Candidate Profile Header (Same as Exam Engine) ── */}
+      <div className="p-3.5 bg-slate-50 dark:bg-slate-900/90 border-b border-gray-200 dark:border-slate-800 flex items-center gap-3">
+        {/* Photo Box */}
+        <div className="h-14 w-12 flex-shrink-0 border border-gray-300 dark:border-slate-700 bg-gray-100 dark:bg-slate-800 rounded flex flex-col items-center justify-center overflow-hidden">
+          {user?.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={user.image}
+              alt="Candidate"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 tracking-tighter">
+              PHOTO
+            </span>
+          )}
+        </div>
 
-      <div className="fixed lg:relative right-0 top-0 bottom-0 z-50 w-72 sm:w-80 lg:w-72 bg-white dark:bg-slate-900 border-l border-gray-200 dark:border-slate-800 flex flex-col shadow-xl lg:shadow-none">
-        {/* Header */}
-        <div className="p-4 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <h3 className="font-heading font-bold text-sm">Question Overview</h3>
-            <p className="text-xs text-gray-500 mt-0.5">
-              {stats.correct}/{stats.total} correct
-            </p>
+        {/* Candidate Info */}
+        <div className="min-w-0 flex-1">
+          <div className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate">
+            {user?.name || "Candidate"}
           </div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 font-medium truncate mt-0.5">
+            Roll No:{" "}
+            <span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">
+              {user?.rollNo || "Not Assigned"}
+            </span>
+          </div>
+        </div>
+
+        {/* Mobile close button */}
+        {onClose && (
           <button
             onClick={onClose}
-            className="lg:hidden p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="lg:hidden p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 text-lg cursor-pointer"
           >
             ✕
           </button>
-        </div>
+        )}
+      </div>
 
-        {/* Legend */}
-        <div className="p-3 border-b border-gray-100 dark:border-slate-800 grid grid-cols-2 gap-1.5 text-[10px]">
-          <LegendItem color="bg-green-500" label="Correct" count={stats.correct} />
-          <LegendItem color="bg-red-500" label="Wrong" count={stats.wrong} />
-          <LegendItem color="bg-gray-300 dark:bg-slate-700" label="Skipped" count={stats.skipped} textDark />
-          <LegendItem color="bg-purple-500" label="Marked" count={stats.marked} />
-        </div>
-
-        {/* Question grid */}
-        <div className="flex-1 overflow-y-auto p-3">
-          {hasSections ? (
-            <div className="space-y-4">
-              {sections.map((section, sIdx) => {
-                const sectionQs = sectionQuestionMap.get(section.id) || [];
-                if (sectionQs.length === 0) return null;
-
-                // Find global indices for these questions
-                let globalOffset = 0;
-                for (let i = 0; i < sIdx; i++) {
-                  globalOffset += (sectionQuestionMap.get(sections[i].id) || []).length;
-                }
-
-                const isCurrentSection = sIdx === currentSectionIndex;
-
-                return (
-                  <div key={section.id}>
-                    <div
-                      className={`flex items-center justify-between mb-2 pb-1.5 border-b ${
-                        isCurrentSection
-                          ? "border-primary text-primary"
-                          : "border-gray-200 dark:border-slate-700 text-gray-500"
-                      }`}
-                    >
-                      <span className="text-xs font-bold uppercase tracking-wide">
-                        {section.name}
-                      </span>
-                      <span className="text-[10px]">
-                        {sectionQs.length} Qs
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-5 gap-1.5">
-                      {sectionQs.map((q, i) => {
-                        const globalIdx = globalOffset + i;
-                        const isCurrent = globalIdx === currentIndex;
-                        const isInFilter =
-                          filter === "all" || filteredIndices.includes(globalIdx);
-
-                        return (
-                          <button
-                            key={q.id}
-                            onClick={() => onGoToQuestion(globalIdx)}
-                            className={`h-9 w-9 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${getStatusColor(
-                              q,
-                              isCurrent,
-                              isInFilter,
-                            )}`}
-                          >
-                            {globalIdx + 1}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* Unassigned questions */}
-              {(sectionQuestionMap.get("__none__") || []).length > 0 && (
-                <div>
-                  <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-gray-200 dark:border-slate-700 text-gray-500">
-                    <span className="text-xs font-bold uppercase tracking-wide">
-                      Other
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {(sectionQuestionMap.get("__none__") || []).map((q) => {
-                      const globalIdx = questions.indexOf(q);
-                      const isCurrent = globalIdx === currentIndex;
-                      const isInFilter =
-                        filter === "all" || filteredIndices.includes(globalIdx);
-
-                      return (
-                        <button
-                          key={q.id}
-                          onClick={() => onGoToQuestion(globalIdx)}
-                          className={`h-9 w-9 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${getStatusColor(
-                            q,
-                            isCurrent,
-                            isInFilter,
-                          )}`}
-                        >
-                          {globalIdx + 1}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+      {/* ── Status Count Badges & Legends with TCS iON Polygons ── */}
+      <div className="p-3 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 text-[11px]">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
+          {/* 1. Correct */}
+          <div className="flex items-center gap-2">
+            <div
+              className="h-7 w-7 flex-shrink-0 bg-[#28a745] text-white font-bold flex items-center justify-center text-xs shadow-sm"
+              style={{
+                clipPath: "polygon(50% 0%, 100% 25%, 100% 100%, 0% 100%, 0% 25%)",
+              }}
+            >
+              {stats.correct}
             </div>
-          ) : (
-            <div className="grid grid-cols-5 gap-1.5">
-              {questions.map((q, idx) => {
-                const isCurrent = idx === currentIndex;
-                const isInFilter =
-                  filter === "all" || filteredIndices.includes(idx);
+            <span className="text-slate-700 dark:text-slate-300 font-medium text-[11px] leading-tight">
+              Correct
+            </span>
+          </div>
 
-                return (
-                  <button
-                    key={q.id}
-                    onClick={() => onGoToQuestion(idx)}
-                    className={`h-9 w-9 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${getStatusColor(
-                      q,
-                      isCurrent,
-                      isInFilter,
-                    )}`}
-                  >
-                    {idx + 1}
-                  </button>
-                );
-              })}
+          {/* 2. Incorrect / Wrong */}
+          <div className="flex items-center gap-2">
+            <div
+              className="h-7 w-7 flex-shrink-0 bg-[#dc3545] text-white font-bold flex items-center justify-center text-xs shadow-sm"
+              style={{
+                clipPath: "polygon(0% 0%, 100% 0%, 100% 75%, 50% 100%, 0% 75%)",
+              }}
+            >
+              {stats.wrong}
             </div>
-          )}
+            <span className="text-slate-700 dark:text-slate-300 font-medium text-[11px] leading-tight">
+              Incorrect
+            </span>
+          </div>
+
+          {/* 3. Skipped / Unattempted */}
+          <div className="flex items-center gap-2">
+            <div className="h-7 w-7 flex-shrink-0 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center text-xs rounded-sm shadow-sm">
+              {stats.skipped}
+            </div>
+            <span className="text-slate-700 dark:text-slate-300 font-medium text-[11px] leading-tight">
+              Skipped
+            </span>
+          </div>
+
+          {/* 4. Marked for Review */}
+          <div className="flex items-center gap-2">
+            <div className="h-7 w-7 flex-shrink-0 bg-[#7c3aed] text-white font-bold flex items-center justify-center text-xs rounded-full shadow-sm">
+              {stats.marked}
+            </div>
+            <span className="text-slate-700 dark:text-slate-300 font-medium text-[11px] leading-tight">
+              Marked for Review
+            </span>
+          </div>
         </div>
       </div>
-    </>
-  );
-}
 
-function LegendItem({ color, label, count, textDark }) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <div className={`h-3 w-3 rounded ${color}`} />
-      <span
-        className={`font-semibold ${
-          textDark
-            ? "text-gray-600 dark:text-gray-300"
-            : "text-gray-600 dark:text-gray-400"
-        }`}
-      >
-        {label} ({count})
-      </span>
+      {/* ── Question Palette Navy Title Bar ── */}
+      <div className="bg-[#1c2e4a] text-white text-xs font-bold px-3.5 py-1.5 flex items-center justify-between flex-shrink-0">
+        <span>Question Palette:</span>
+        {hasSections && activeSection && (
+          <span className="text-[10px] text-amber-300 truncate max-w-[140px]">
+            {activeSection.name}
+          </span>
+        )}
+      </div>
+
+      {/* ── Question Grid Shaped Buttons ── */}
+      <div className="flex-1 overflow-y-auto p-3.5 bg-slate-50/50 dark:bg-slate-900/40">
+        {gridQuestions.length === 0 ? (
+          <div className="text-center py-6 text-xs text-gray-400">
+            No questions in this section
+          </div>
+        ) : (
+          <div className="grid grid-cols-4 gap-2.5 sm:gap-3 place-items-center">
+            {gridQuestions.map((question, localIdx) => {
+              const globalIdx = gridOffset + localIdx;
+              const status = getSolutionStatus(
+                question,
+                answers,
+                questionAttemptMap,
+              );
+              const isCurrent = globalIdx === currentIndex;
+              const displayNum = padNumber(localIdx + 1);
+              const isInFilter =
+                filter === "all" || filteredIndices.includes(globalIdx);
+
+              return (
+                <button
+                  key={question.id}
+                  onClick={() => onGoToQuestion(globalIdx)}
+                  title={`Question ${localIdx + 1}`}
+                  className={`cursor-pointer transition-transform hover:scale-105 active:scale-95 ${
+                    isCurrent
+                      ? "ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-slate-900 rounded-sm"
+                      : ""
+                  } ${!isInFilter ? "opacity-30" : ""}`}
+                >
+                  {status === "correct" ? (
+                    <div
+                      className="h-9 w-9 bg-[#28a745] text-white font-bold text-xs flex items-center justify-center shadow-sm"
+                      style={{
+                        clipPath: "polygon(50% 0%, 100% 25%, 100% 100%, 0% 100%, 0% 25%)",
+                      }}
+                    >
+                      {displayNum}
+                    </div>
+                  ) : status === "wrong" ? (
+                    <div
+                      className="h-9 w-9 bg-[#dc3545] text-white font-bold text-xs flex items-center justify-center shadow-sm"
+                      style={{
+                        clipPath: "polygon(0% 0%, 100% 0%, 100% 75%, 50% 100%, 0% 75%)",
+                      }}
+                    >
+                      {displayNum}
+                    </div>
+                  ) : status === "correct-marked" ? (
+                    <div className="h-9 w-9 bg-[#7c3aed] text-white font-bold text-xs flex items-center justify-center rounded-full relative shadow-sm">
+                      {displayNum}
+                      <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#28a745] border-2 border-white dark:border-slate-900" />
+                    </div>
+                  ) : status === "wrong-marked" ? (
+                    <div className="h-9 w-9 bg-[#7c3aed] text-white font-bold text-xs flex items-center justify-center rounded-full relative shadow-sm">
+                      {displayNum}
+                      <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#dc3545] border-2 border-white dark:border-slate-900" />
+                    </div>
+                  ) : status === "marked" ? (
+                    <div className="h-9 w-9 bg-[#7c3aed] text-white font-bold text-xs flex items-center justify-center rounded-full shadow-sm">
+                      {displayNum}
+                    </div>
+                  ) : (
+                    /* Skipped */
+                    <div className="h-9 w-9 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center rounded-sm shadow-sm hover:border-blue-400">
+                      {displayNum}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* ── Bottom Action Links (Same as Exam Engine) ── */}
+      <div className="p-3 bg-slate-100/80 dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 flex flex-col gap-2">
+        <div className="flex items-center justify-between text-xs px-1 text-blue-700 dark:text-blue-400 font-medium">
+          <button
+            onClick={onOpenQuestionPaper}
+            className="hover:underline cursor-pointer"
+          >
+            Question Paper
+          </button>
+          <button
+            onClick={onExit}
+            className="hover:underline cursor-pointer"
+          >
+            ← Back to Result
+          </button>
+        </div>
+
+        <button
+          onClick={onExit}
+          className="w-full bg-[#1c2e4a] hover:bg-[#16253c] text-white font-extrabold text-xs sm:text-sm py-2.5 rounded tracking-wider transition-colors uppercase shadow cursor-pointer text-center"
+        >
+          EXIT SOLUTION
+        </button>
+      </div>
     </div>
   );
 }

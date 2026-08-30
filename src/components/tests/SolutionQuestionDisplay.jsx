@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import LatexRenderer from "@/components/LatexRenderer";
 
 export default function SolutionQuestionDisplay({
@@ -16,6 +17,7 @@ export default function SolutionQuestionDisplay({
   isMarked,
 }) {
   const q = question;
+  const padNumber = (n) => String(n).padStart(2, "0");
 
   const formatMs = (ms) => {
     if (!ms) return "0s";
@@ -24,20 +26,13 @@ export default function SolutionQuestionDisplay({
     return m > 0 ? `${m}m ${s % 60}s` : `${s}s`;
   };
 
-  const statusInfo = !attempted
-    ? { label: "Skipped", color: "gray", icon: "○" }
-    : isCorrect
-      ? { label: "Correct", color: "green", icon: "✓" }
-      : { label: "Incorrect", color: "red", icon: "✗" };
-
-  // Safe fallback metrics
   const yourTime = questionAttempt?.totalTimeSpent || 0;
   const visitCount = questionAttempt?.visitCount || 0;
   const medianTime = benchmark?.medianTime != null ? benchmark.medianTime : null;
   const avgTime = benchmark?.averageTime != null ? benchmark.averageTime : null;
-  const correctRate = benchmark?.correctAnswerRate != null ? benchmark.correctAnswerRate : null;
+  const correctRate =
+    benchmark?.correctAnswerRate != null ? benchmark.correctAnswerRate : null;
 
-  // Safe comparison calculations
   const diffTime =
     questionAttempt && medianTime != null ? yourTime - medianTime : 0;
   const isSlower = diffTime > 0;
@@ -47,347 +42,382 @@ export default function SolutionQuestionDisplay({
       : false;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4 select-none">
-      {/* ── UNIFIED HEADER OVERVIEW BOX ── */}
-      <div
-        className={`rounded-2xl border-2 transition-all p-5 flex flex-col gap-4 ${
-          !attempted
-            ? "bg-gray-50 dark:bg-slate-900/60 border-gray-200 dark:border-slate-800"
-            : isCorrect
-              ? "bg-green-50/60 dark:bg-green-950/10 border-green-200 dark:border-green-900/30"
-              : "bg-red-50/60 dark:bg-red-950/10 border-red-200 dark:border-red-900/30"
-        }`}
-      >
-        {/* Top Row: Question Identity, Difficulty, Subjects & Marks */}
-        <div className="flex items-start gap-4 min-w-0">
-          {/* Status Icon Indicator */}
-          <div
-            className={`h-12 w-12 rounded-xl flex-shrink-0 flex items-center justify-center font-extrabold text-xl shadow-sm ${
-              !attempted
-                ? "bg-gray-200 dark:bg-slate-700 text-gray-500"
-                : isCorrect
-                  ? "bg-green-500 text-white"
-                  : "bg-red-500 text-white"
-            }`}
-          >
-            {statusInfo.icon}
-          </div>
+    <div className="flex flex-col h-full space-y-4 max-w-4xl mx-auto font-sans select-none">
+      {/* ── Question Header Strip (Same as Exam Engine) ── */}
+      <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-slate-800 flex-wrap gap-2 text-xs sm:text-sm">
+        <div className="flex items-center gap-2">
+          <span className="font-extrabold text-slate-800 dark:text-slate-100 text-sm sm:text-base">
+            Question No. {padNumber(questionNumber)}
+          </span>
 
-          {/* Question Metadata */}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap mb-1">
-              <span className="text-lg font-extrabold text-gray-900 dark:text-gray-100">
-                Question {questionNumber}
-                {globalNumber !== questionNumber && (
-                  <span className="text-xs text-gray-400 font-normal normal-case ml-1.5">
-                    (Q{globalNumber} overall)
-                  </span>
-                )}
-              </span>
-              <span
-                className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
-                  !attempted
-                    ? "bg-gray-200 dark:bg-slate-700 text-gray-600 dark:text-gray-300"
-                    : isCorrect
-                      ? "bg-green-500 text-white"
-                      : "bg-red-500 text-white"
-                }`}
-              >
-                {statusInfo.label}
-              </span>
-              <span
-                className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  q.difficulty === "EASY"
-                    ? "bg-green-100 dark:bg-green-950/30 text-green-700 dark:text-green-400"
-                    : q.difficulty === "MEDIUM"
-                      ? "bg-yellow-100 dark:bg-yellow-950/30 text-yellow-700 dark:text-yellow-400"
-                      : "bg-red-100 dark:bg-red-950/30 text-red-700 dark:text-red-400"
-                }`}
-              >
-                {q.difficulty}
-              </span>
-            </div>
+          {/* Outcome Status Pill */}
+          {!attempted ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 dark:bg-slate-800 dark:text-slate-400 px-2.5 py-0.5 rounded-md border border-slate-300 dark:border-slate-700">
+              <span className="h-2 w-2 rounded-full bg-slate-400" />
+              Not Attempted (0.0)
+            </span>
+          ) : isCorrect ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 px-2.5 py-0.5 rounded-md border border-emerald-300 dark:border-emerald-800">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              Correct (+{Number(q.positiveMarks ?? 2).toFixed(1)})
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 px-2.5 py-0.5 rounded-md border border-rose-300 dark:border-rose-800">
+              <span className="h-2 w-2 rounded-full bg-rose-500" />
+              Incorrect (-{Number(q.negativeMarks ?? 0.5).toFixed(1)})
+            </span>
+          )}
 
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {q.topic?.chapter?.subject?.name && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
-                  {q.topic.chapter.subject.name}
-                </span>
-              )}
-              {q.topic?.chapter?.name && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400 font-medium">
-                  {q.topic.chapter.name}
-                </span>
-              )}
-              {isMarked && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/30 text-purple-700 dark:text-purple-400 font-semibold">
-                  🔖 Marked
-                </span>
-              )}
-              <span className="text-xs px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold text-gray-600 dark:text-gray-300">
-                {isCorrect ? `+${q.positiveMarks}` : `-${q.negativeMarks}`} Marks
-              </span>
-            </div>
-          </div>
+          {isMarked && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 px-2 py-0.5 rounded-md">
+              <span className="h-2 w-2 rounded-full bg-purple-600" />
+              Marked for Review
+            </span>
+          )}
         </div>
 
-        {/* ── 4 STATS IN A SINGLE HORIZONTAL LINE ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 border-t border-dashed border-gray-200 dark:border-slate-800">
-          
-          {/* Cell 1: Your Effort & Visits */}
-          <div className="p-2.5 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.04] dark:border-white/[0.04]">
-            <span className="text-[10px] uppercase tracking-wider text-gray-400 font-bold block mb-0.5">
-              Your Time
-            </span>
-            <span
-              className={`text-sm font-extrabold font-mono block ${
-                isSignificant && isSlower
-                  ? "text-red-500"
-                  : "text-gray-800 dark:text-gray-200"
-              }`}
-            >
-              ⏱ {questionAttempt ? formatMs(yourTime) : "0s"}
-            </span>
-            <span className="text-[10px] text-gray-500 font-medium block mt-0.5">
-              👁 {visitCount} {visitCount === 1 ? "visit" : "visits"}
-            </span>
-          </div>
-
-          {/* Cell 2: Typical Pace (Median) */}
-          <div className="p-2.5 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.04] dark:border-white/[0.04]">
-            <span className="text-[10px] uppercase tracking-wider text-gray-400 font-bold block mb-0.5">
-              Typical Time
-            </span>
-            <span className="text-sm font-extrabold text-gray-800 dark:text-gray-200 font-mono block">
-              📊 {medianTime != null ? formatMs(medianTime) : "—"}
-            </span>
-            <span className="text-[10px] text-gray-500 font-medium block mt-0.5">
-              Median pace
-            </span>
-          </div>
-
-          {/* Cell 3: Average Time (Mean) */}
-          <div className="p-2.5 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.04] dark:border-white/[0.04]">
-            <span className="text-[10px] uppercase tracking-wider text-gray-400 font-bold block mb-0.5">
-              Average Time
-            </span>
-            <span className="text-sm font-extrabold text-gray-800 dark:text-gray-200 font-mono block">
-              📈 {avgTime != null ? formatMs(avgTime) : "—"}
-            </span>
-            <span className="text-[10px] text-gray-500 font-medium block mt-0.5">
-              Class average
-            </span>
-          </div>
-
-          {/* Cell 4: Class Accuracy */}
-          <div className="p-2.5 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.04] dark:border-white/[0.04]">
-            <span className="text-[10px] uppercase tracking-wider text-gray-400 font-bold block mb-0.5">
-              Class Accuracy
-            </span>
-            <span className="text-sm font-extrabold text-gray-800 dark:text-gray-200 font-mono block">
-              🎯 {correctRate != null ? `${correctRate}%` : "—"}
-            </span>
-            <span className="text-[10px] text-gray-500 font-medium block mt-0.5">
-              Solved correct
-            </span>
-          </div>
+        <div className="flex items-center gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
+          <span>
+            Question Type:{" "}
+            <strong className="text-slate-800 dark:text-slate-200 font-bold">
+              {q.type || "MCQ"}
+            </strong>
+          </span>
+          <span>
+            Correct Mark:{" "}
+            <strong className="text-emerald-600 dark:text-emerald-400 font-bold">
+              +{Number(q.positiveMarks ?? 2).toFixed(1)}
+            </strong>
+          </span>
+          <span>
+            Negative Mark:{" "}
+            <strong className="text-rose-600 dark:text-rose-400 font-bold">
+              -{Number(q.negativeMarks ?? 0.5).toFixed(1)}
+            </strong>
+          </span>
         </div>
+      </div>
 
-        {/* Bottom Bar Comparison Insight */}
-        {questionAttempt && medianTime != null && (
-          <div className="pt-2.5 border-t border-dashed border-gray-200 dark:border-slate-800 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between flex-wrap gap-2">
-            <span className="flex items-center gap-1.5 leading-none">
-              💡
-              {isSignificant ? (
-                <span>
-                  You were <strong>{formatMs(Math.abs(diffTime))}</strong>{" "}
-                  {isSlower ? "slower" : "faster"} than typical.
-                </span>
-              ) : (
-                <span>Your timing is optimal and aligned with class benchmarks.</span>
-              )}
+      {/* ── Benchmark / Timing Info Strip ── */}
+      <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-4 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-400">⏱ Time Spent:</span>
+            <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+              {formatMs(yourTime)}
             </span>
-            {correctRate != null && (
-              <span className="text-primary font-bold">
-                🎯 {correctRate}% students solved this correctly
+            {visitCount > 0 && (
+              <span className="text-[10px] text-slate-400">
+                ({visitCount} {visitCount === 1 ? "visit" : "visits"})
               </span>
             )}
+          </div>
+
+          {medianTime != null && (
+            <div className="flex items-center gap-1.5 border-l border-slate-200 dark:border-slate-800 pl-3">
+              <span className="text-slate-400">📊 Median Time:</span>
+              <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
+                {formatMs(medianTime)}
+              </span>
+            </div>
+          )}
+
+          {correctRate != null && (
+            <div className="flex items-center gap-1.5 border-l border-slate-200 dark:border-slate-800 pl-3">
+              <span className="text-slate-400">🎯 Accuracy:</span>
+              <span className="font-semibold text-blue-600 dark:text-blue-400">
+                {correctRate}% of students
+              </span>
+            </div>
+          )}
+        </div>
+
+        {q.difficulty && (
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-slate-400 font-medium">Difficulty:</span>
+            <span
+              className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase ${
+                q.difficulty === "EASY"
+                  ? "bg-emerald-100 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400"
+                  : q.difficulty === "MEDIUM"
+                    ? "bg-amber-100 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400"
+                    : "bg-rose-100 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400"
+              }`}
+            >
+              {q.difficulty}
+            </span>
           </div>
         )}
       </div>
 
-      {/* ── Question Text ── */}
-      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6">
-        <div className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
-          Question
+      {/* ── Question Body (Same as Exam Engine) ── */}
+      <div className="space-y-4 text-slate-800 dark:text-slate-200">
+        {/* Directions Box */}
+        <div className="border-l-4 border-blue-600 pl-3 py-1 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 bg-blue-50/40 dark:bg-slate-900/40 rounded-r">
+          <span className="text-blue-700 dark:text-blue-400 font-bold">Directions:</span>{" "}
+          Select the correct alternative from the given options.
         </div>
-        <LatexRenderer
-          text={q.text}
-          className="text-base text-gray-900 dark:text-gray-100 leading-relaxed"
-          block
-        />
 
-        {q.images && q.images.length > 0 && (
-          <div className="flex flex-wrap gap-3 mt-4">
+        {/* Question Text with LaTeX */}
+        <div className="text-sm sm:text-base leading-relaxed font-normal py-1">
+          <LatexRenderer
+            text={q.text}
+            block={true}
+            className="text-sm sm:text-base leading-relaxed"
+          />
+        </div>
+
+        {/* Question Images */}
+        {q.images?.length > 0 && (
+          <div className="my-3 space-y-3">
             {q.images.map((img, i) => (
-              <img
-                key={`q-img-${i}`}
+              <QuestionImage
+                key={i}
                 src={img}
-                alt={`Question ${questionNumber} image`}
-                className="max-h-64 rounded-lg border border-gray-200 dark:border-slate-700"
+                index={i}
+                total={q.images.length}
               />
             ))}
           </div>
         )}
-      </div>
 
-      {/* ── Options ── */}
-      {q.options && (
-        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6">
-          <div className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
-            Options
-          </div>
-          <AnswerOptions
+        {/* ── Options / Inputs with Solution Indicators ── */}
+        <div className="pt-2">
+          <SolutionOptionsDisplay
             question={q}
             userAnswer={userAnswer}
             attempted={attempted}
+            isCorrect={isCorrect}
           />
         </div>
-      )}
 
-      {/* ── Answer Summary ── */}
-      <div className="grid md:grid-cols-2 gap-3">
-        <AnswerBox
-          label="Your Answer"
-          answer={userAnswer}
-          question={q}
-          attempted={attempted}
-          isCorrect={isCorrect}
-          isUser
-        />
-        <AnswerBox
-          label="Correct Answer"
-          answer={q.correctAnswer}
-          question={q}
-          attempted={true}
-          isCorrect={true}
-        />
-      </div>
-
-      {/* ── Explanation ── */}
-      {q.explanation && (
-        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/20 dark:to-indigo-950/20 border-2 border-blue-200 dark:border-blue-900 rounded-2xl p-6">
-          <div className="flex items-center gap-2 mb-3">
-            <span className="text-2xl">💡</span>
-            <span className="text-sm font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wide">
-              Explanation
-            </span>
+        {/* ── Detailed Solution / Explanation ── */}
+        {q.explanation && (
+          <div className="mt-6 rounded-xl border border-blue-200 dark:border-blue-900 bg-gradient-to-br from-blue-50/80 to-indigo-50/60 dark:from-blue-950/30 dark:to-indigo-950/20 p-5 shadow-sm">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-lg">💡</span>
+              <span className="text-xs sm:text-sm font-bold text-blue-800 dark:text-blue-300 uppercase tracking-wider">
+                Detailed Solution & Explanation
+              </span>
+            </div>
+            <div className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+              <LatexRenderer text={q.explanation} block={true} />
+            </div>
           </div>
-          <LatexRenderer
-            text={q.explanation}
-            className="text-sm text-gray-800 dark:text-gray-200 leading-relaxed"
-            block
-          />
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
 
-// ── Answer Options & Box Subcomponents ──
+// ─── Question Image Component ─────────────────────────────────
+function QuestionImage({ src, index, total }) {
+  const [expanded, setExpanded] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(false);
 
-function AnswerOptions({ question, userAnswer, attempted }) {
-  const q = question;
-  const optionsArray = Array.isArray(q.options)
-    ? q.options
-    : Object.values(q.options);
-
-  const getCorrectList = () => {
-    const ca = q.correctAnswer;
-    if (ca === null || ca === undefined) return [];
-    if (typeof ca === "object" && !Array.isArray(ca)) {
-      if (ca.answer !== undefined) return [String(ca.answer)];
-      if (Array.isArray(ca.answers)) return ca.answers.map(String);
-      return [String(ca)];
-    }
-    if (Array.isArray(ca)) return ca.map(String);
-    return [String(ca)];
-  };
-
-  const getUserList = () => {
-    if (!attempted || userAnswer === null || userAnswer === undefined) return [];
-    if (Array.isArray(userAnswer)) return userAnswer.map(String);
-    return [String(userAnswer)];
-  };
-
-  const correctList = getCorrectList();
-  const userList = getUserList();
+  if (error) {
+    return (
+      <div className="flex items-center gap-2 text-xs text-rose-500 bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900 rounded-lg px-3 py-2">
+        <span>⚠️</span>
+        <span>Failed to load figure {index + 1}</span>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-2">
-      {optionsArray.map((opt, idx) => {
-        const optionIndexStr = String(idx);
-        const optionLetterStr = String.fromCharCode(65 + idx);
+    <>
+      <div
+        className="relative inline-block max-w-full rounded-lg border border-gray-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-900 cursor-zoom-in"
+        onClick={() => setExpanded(true)}
+      >
+        {!loaded && !error && (
+          <div className="h-24 w-48 flex items-center justify-center bg-gray-50 dark:bg-slate-800">
+            <div className="h-5 w-5 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
+          </div>
+        )}
 
-        const isCorrectOpt =
-          correctList.includes(optionIndexStr) ||
-          correctList.includes(optionLetterStr);
-        const isUserSelected =
-          userList.includes(optionIndexStr) ||
-          userList.includes(optionLetterStr);
-        const isWrongUser = isUserSelected && !isCorrectOpt;
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={`Figure ${index + 1}`}
+          onLoad={() => setLoaded(true)}
+          onError={() => setError(true)}
+          className={`max-h-64 max-w-full object-contain p-2 transition-opacity ${
+            loaded ? "opacity-100" : "opacity-0"
+          }`}
+          loading="lazy"
+        />
+      </div>
+
+      {expanded && (
+        <div
+          className="fixed inset-0 bg-black/90 z-[99999] flex items-center justify-center p-4"
+          onClick={() => setExpanded(false)}
+        >
+          <div className="relative max-w-4xl w-full">
+            <button
+              onClick={() => setExpanded(false)}
+              className="absolute -top-8 right-0 text-white font-bold text-sm"
+            >
+              ✕ Close
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={src}
+              alt={`Figure ${index + 1}`}
+              className="w-full max-h-[85vh] object-contain rounded-lg"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ─── Solution Options Dispatcher ──────────────────────────────
+function SolutionOptionsDisplay({ question, userAnswer, attempted, isCorrect }) {
+  const q = question;
+
+  switch (q.type) {
+    case "MCQ":
+    case "ASSERTION_REASON":
+    case "CASE_STUDY":
+      return (
+        <SolutionMCQOptions
+          options={q.options}
+          correctAnswer={q.correctAnswer}
+          userAnswer={userAnswer}
+          attempted={attempted}
+        />
+      );
+
+    case "MULTIPLE_CORRECT":
+      return (
+        <SolutionMultipleCorrectOptions
+          options={q.options}
+          correctAnswer={q.correctAnswer}
+          userAnswer={userAnswer}
+          attempted={attempted}
+        />
+      );
+
+    case "INTEGER":
+    case "NUMERICAL":
+      return (
+        <SolutionNumericalOptions
+          correctAnswer={q.correctAnswer}
+          userAnswer={userAnswer}
+          attempted={attempted}
+          isCorrect={isCorrect}
+          isInteger={q.type === "INTEGER"}
+        />
+      );
+
+    case "MATCH_THE_FOLLOWING":
+      return (
+        <SolutionMatchOptions
+          options={q.options}
+          correctAnswer={q.correctAnswer}
+          userAnswer={userAnswer}
+          attempted={attempted}
+        />
+      );
+
+    default:
+      return (
+        <SolutionMCQOptions
+          options={q.options}
+          correctAnswer={q.correctAnswer}
+          userAnswer={userAnswer}
+          attempted={attempted}
+        />
+      );
+  }
+}
+
+// ─── TCS iON Style Solution MCQ Options ───────────────────────
+function SolutionMCQOptions({ options, correctAnswer, userAnswer, attempted }) {
+  if (!options || !Array.isArray(options)) return null;
+
+  const correctIdx =
+    typeof correctAnswer === "object" && correctAnswer !== null
+      ? parseInt(correctAnswer.answer ?? correctAnswer, 10)
+      : parseInt(correctAnswer, 10);
+
+  const userIdx =
+    attempted && userAnswer !== null && userAnswer !== undefined
+      ? parseInt(userAnswer, 10)
+      : null;
+
+  return (
+    <div className="space-y-2.5">
+      {options.map((option, idx) => {
+        const optText = typeof option === "object" ? option.text : option;
+        const isCorrectOpt = idx === correctIdx;
+        const isUserPick = attempted && idx === userIdx;
+        const isWrongPick = isUserPick && !isCorrectOpt;
 
         return (
           <div
-            key={`opt-row-${idx}`}
-            className={`p-4 rounded-xl border-2 flex items-start gap-3 transition-all ${
+            key={idx}
+            className={`w-full flex items-start gap-3.5 px-4 py-3 rounded-lg border transition-all select-none ${
               isCorrectOpt
-                ? "border-green-400 bg-green-50/70 dark:bg-green-950/20 shadow-sm"
-                : isWrongUser
-                  ? "border-red-400 bg-red-50/70 dark:bg-red-950/20 shadow-sm"
+                ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 ring-1 ring-emerald-500 shadow-sm"
+                : isWrongPick
+                  ? "border-rose-500 bg-rose-50/50 dark:bg-rose-950/20 ring-1 ring-rose-500 shadow-sm"
                   : "border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900"
             }`}
           >
-            <div
-              className={`h-8 w-8 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-sm ${
-                isCorrectOpt
-                  ? "bg-green-500 text-white"
-                  : isWrongUser
-                    ? "bg-red-500 text-white"
-                    : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300"
-              }`}
-            >
-              {optionLetterStr}
+            {/* TCS iON Radio Icon */}
+            <div className="flex-shrink-0 pt-0.5">
+              <div
+                className={`h-4.5 w-4.5 rounded-full border flex items-center justify-center ${
+                  isCorrectOpt
+                    ? "border-emerald-600 bg-emerald-600 text-white"
+                    : isWrongPick
+                      ? "border-rose-600 bg-rose-600 text-white"
+                      : "border-gray-400 dark:border-slate-600 bg-white dark:bg-slate-800"
+                }`}
+              >
+                {isCorrectOpt && (
+                  <svg className="w-3 h-3 stroke-white fill-none stroke-[3]" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                )}
+                {isWrongPick && (
+                  <span className="text-[10px] font-black leading-none">✕</span>
+                )}
+              </div>
             </div>
-            <div className="flex-1 text-sm text-gray-900 dark:text-gray-100 leading-relaxed pt-1">
-              <LatexRenderer
-                text={
-                  typeof opt === "string"
-                    ? opt
-                    : opt.text || JSON.stringify(opt)
-                }
-              />
+
+            {/* Option Number & Text */}
+            <div className="text-xs sm:text-sm font-medium flex-1 text-slate-800 dark:text-slate-100 flex items-start gap-1.5 leading-snug">
+              <span className="font-semibold text-slate-700 dark:text-slate-300 flex-shrink-0">
+                {idx + 1}.
+              </span>
+              <div className="flex-1">
+                <LatexRenderer text={optText} />
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 flex-shrink-0 pt-0.5">
-              {isUserSelected && (
+
+            {/* Status Pills */}
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              {isUserPick && (
                 <span
                   className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                     isCorrectOpt
-                      ? "bg-green-200 text-green-800 dark:bg-green-900/50 dark:text-green-300"
-                      : "bg-red-200 text-red-800 dark:bg-red-900/50 dark:text-red-300"
+                      ? "bg-emerald-200 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300"
+                      : "bg-rose-200 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300"
                   }`}
                 >
                   Your Pick
                 </span>
               )}
               {isCorrectOpt && (
-                <span className="h-6 w-6 rounded-full bg-green-500 text-white flex items-center justify-center text-xs font-extrabold">
-                  ✓
-                </span>
-              )}
-              {isWrongUser && (
-                <span className="h-6 w-6 rounded-full bg-red-500 text-white flex items-center justify-center text-xs font-extrabold">
-                  ✗
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold uppercase tracking-wider">
+                  Correct Answer
                 </span>
               )}
             </div>
@@ -398,69 +428,223 @@ function AnswerOptions({ question, userAnswer, attempted }) {
   );
 }
 
-function AnswerBox({ label, answer, question, attempted, isCorrect, isUser }) {
-  const formatAnswer = (a) => {
-    if (a === undefined || a === null) return "—";
-    const val =
-      typeof a === "object" && !Array.isArray(a) && a !== null
-        ? a.answer ?? a
-        : a;
+// ─── Solution Multiple Correct Options ─────────────────────────
+function SolutionMultipleCorrectOptions({ options, correctAnswer, userAnswer, attempted }) {
+  if (!options || !Array.isArray(options)) return null;
 
-    if (["MCQ", "ASSERTION_REASON", "CASE_STUDY"].includes(question.type)) {
-      const num = parseInt(val);
-      return !isNaN(num)
-        ? `Option ${String.fromCharCode(65 + num)}`
-        : `Option ${val}`;
-    }
-    if (question.type === "MULTIPLE_CORRECT") {
-      const arr = Array.isArray(val) ? val : val?.answers ?? [val];
-      return arr
-        .map((x) => {
-          const num = parseInt(x);
-          return !isNaN(num)
-            ? `Option ${String.fromCharCode(65 + num)}`
-            : `Option ${x}`;
-        })
-        .join(", ");
-    }
-    if (question.type === "MATCH_THE_FOLLOWING") {
-      return JSON.stringify(val);
-    }
-    return String(val);
-  };
+  const correctArr = Array.isArray(correctAnswer)
+    ? correctAnswer.map(Number)
+    : typeof correctAnswer === "object" && correctAnswer !== null
+      ? (correctAnswer.answers || [correctAnswer.answer]).map(Number)
+      : [Number(correctAnswer)];
+
+  const userArr = attempted && Array.isArray(userAnswer)
+    ? userAnswer.map(Number)
+    : attempted && userAnswer !== null && userAnswer !== undefined
+      ? [Number(userAnswer)]
+      : [];
 
   return (
-    <div
-      className={`p-4 rounded-xl border-2 ${
-        isUser
-          ? !attempted
-            ? "border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-900"
-            : isCorrect
-              ? "border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-950/20"
-              : "border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/20"
-          : "border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-950/20"
-      }`}
-    >
-      <div className="text-[10px] uppercase tracking-wide font-bold mb-2 text-gray-500">
-        {label}
-      </div>
+    <div className="space-y-2.5">
+      {options.map((option, idx) => {
+        const optText = typeof option === "object" ? option.text : option;
+        const isCorrectOpt = correctArr.includes(idx);
+        const isUserPick = userArr.includes(idx);
+        const isWrongPick = isUserPick && !isCorrectOpt;
+
+        return (
+          <div
+            key={idx}
+            className={`w-full flex items-start gap-3.5 px-4 py-3 rounded-lg border transition-all select-none ${
+              isCorrectOpt
+                ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 ring-1 ring-emerald-500 shadow-sm"
+                : isWrongPick
+                  ? "border-rose-500 bg-rose-50/50 dark:bg-rose-950/20 ring-1 ring-rose-500 shadow-sm"
+                  : "border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+            }`}
+          >
+            <div className="flex-shrink-0 pt-0.5">
+              <div
+                className={`h-4.5 w-4.5 rounded border flex items-center justify-center ${
+                  isCorrectOpt
+                    ? "border-emerald-600 bg-emerald-600 text-white"
+                    : isWrongPick
+                      ? "border-rose-600 bg-rose-600 text-white"
+                      : "border-gray-400 dark:border-slate-600 bg-white dark:bg-slate-800"
+                }`}
+              >
+                {isCorrectOpt && (
+                  <svg className="w-3 h-3 stroke-white fill-none stroke-[3]" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                )}
+                {isWrongPick && (
+                  <span className="text-[10px] font-black leading-none">✕</span>
+                )}
+              </div>
+            </div>
+
+            <div className="text-xs sm:text-sm font-medium flex-1 text-slate-800 dark:text-slate-100 flex items-start gap-1.5 leading-snug">
+              <span className="font-semibold text-slate-700 dark:text-slate-300 flex-shrink-0">
+                {idx + 1}.
+              </span>
+              <div className="flex-1">
+                <LatexRenderer text={optText} />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              {isUserPick && (
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                    isCorrectOpt
+                      ? "bg-emerald-200 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300"
+                      : "bg-rose-200 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300"
+                  }`}
+                >
+                  Your Pick
+                </span>
+              )}
+              {isCorrectOpt && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold uppercase tracking-wider">
+                  Correct Answer
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── Solution Numerical / Integer Options ─────────────────────
+function SolutionNumericalOptions({
+  correctAnswer,
+  userAnswer,
+  attempted,
+  isCorrect,
+  isInteger,
+}) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+      {/* Your Answer Box */}
       <div
-        className={`text-base font-bold ${
-          isUser
-            ? !attempted
-              ? "text-gray-400"
-              : isCorrect
-                ? "text-green-700 dark:text-green-400"
-                : "text-red-700 dark:text-red-400"
-            : "text-green-700 dark:text-green-400"
+        className={`p-4 rounded-xl border-2 ${
+          !attempted
+            ? "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900"
+            : isCorrect
+              ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/20"
+              : "border-rose-300 dark:border-rose-800 bg-rose-50/60 dark:bg-rose-950/20"
         }`}
       >
-        {!attempted && isUser ? (
-          "Not attempted"
-        ) : (
-          <LatexRenderer text={formatAnswer(answer)} />
-        )}
+        <div className="text-[10px] uppercase tracking-wide font-bold mb-1 text-slate-500">
+          Your Answer:
+        </div>
+        <div
+          className={`text-lg font-mono font-bold ${
+            !attempted
+              ? "text-slate-400"
+              : isCorrect
+                ? "text-emerald-700 dark:text-emerald-400"
+                : "text-rose-700 dark:text-rose-400"
+          }`}
+        >
+          {attempted && userAnswer !== null && userAnswer !== undefined
+            ? String(userAnswer)
+            : "Not Attempted"}
+        </div>
       </div>
+
+      {/* Correct Answer Box */}
+      <div className="p-4 rounded-xl border-2 border-emerald-300 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/20">
+        <div className="text-[10px] uppercase tracking-wide font-bold mb-1 text-emerald-600 dark:text-emerald-400">
+          Correct Value:
+        </div>
+        <div className="text-lg font-mono font-bold text-emerald-700 dark:text-emerald-400">
+          {String(correctAnswer)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Solution Match Options ───────────────────────────────────
+function SolutionMatchOptions({ options, correctAnswer, userAnswer, attempted }) {
+  if (!options || !options.left || !options.right) return null;
+
+  const labels = ["P", "Q", "R", "S", "T"];
+  const rightLabels = ["1", "2", "3", "4", "5"];
+
+  const userMatches = attempted && userAnswer ? userAnswer : {};
+  const correctMatches =
+    typeof correctAnswer === "object" && correctAnswer !== null
+      ? correctAnswer
+      : {};
+
+  return (
+    <div className="overflow-x-auto border border-gray-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900">
+      <table className="w-full text-xs sm:text-sm border-collapse">
+        <thead>
+          <tr className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+            <th className="text-left p-3 font-bold border-b border-gray-200 dark:border-slate-700">
+              Column A
+            </th>
+            <th className="text-center p-3 font-bold border-b border-gray-200 dark:border-slate-700">
+              Your Match
+            </th>
+            <th className="text-center p-3 font-bold border-b border-gray-200 dark:border-slate-700 text-emerald-600 dark:text-emerald-400">
+              Correct Match
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {options.left.map((leftItem, li) => {
+            const userPickIdx = userMatches[li];
+            const correctPickIdx = correctMatches[li];
+            const isMatchCorrect =
+              userPickIdx !== undefined && userPickIdx === correctPickIdx;
+
+            return (
+              <tr
+                key={li}
+                className="border-t border-gray-100 dark:border-slate-800"
+              >
+                <td className="p-3 font-medium text-slate-800 dark:text-slate-200">
+                  <span className="font-bold text-blue-600 mr-2">
+                    {labels[li]}.
+                  </span>
+                  <LatexRenderer text={leftItem} />
+                </td>
+                <td className="p-3 text-center font-bold font-mono">
+                  {userPickIdx !== undefined ? (
+                    <span
+                      className={`px-2 py-1 rounded text-xs ${
+                        isMatchCorrect
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40"
+                          : "bg-rose-100 text-rose-700 dark:bg-rose-950/40"
+                      }`}
+                    >
+                      {rightLabels[userPickIdx] ?? userPickIdx}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">—</span>
+                  )}
+                </td>
+                <td className="p-3 text-center font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                  {correctPickIdx !== undefined ? (
+                    <span className="px-2 py-1 rounded bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs">
+                      {rightLabels[correctPickIdx] ?? correctPickIdx}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

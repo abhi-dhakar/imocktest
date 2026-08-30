@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import SolutionQuestionDisplay from "./SolutionQuestionDisplay";
 import SolutionPalette from "./SolutionPalette";
 import ThemeToggle from "@/components/ThemeToggle";
+import LatexRenderer from "@/components/LatexRenderer";
+
+// ==================== SECTION HELPERS ====================
 
 function buildSectionQuestionMap(questions, sections) {
   if (!sections || sections.length === 0) return null;
@@ -75,8 +78,12 @@ function isCorrect(question, userAnswer) {
     return parseFloat(userAnswer) === parseFloat(correct);
   }
   if (question.type === "MULTIPLE_CORRECT") {
-    const userArr = Array.isArray(userAnswer) ? [...userAnswer].sort() : [userAnswer].sort();
-    const correctArr = Array.isArray(correct) ? [...correct].sort() : [correct].sort();
+    const userArr = Array.isArray(userAnswer)
+      ? [...userAnswer].sort()
+      : [userAnswer].sort();
+    const correctArr = Array.isArray(correct)
+      ? [...correct].sort()
+      : [correct].sort();
     return JSON.stringify(userArr) === JSON.stringify(correctArr);
   }
   if (question.type === "MATCH_THE_FOLLOWING") {
@@ -85,11 +92,14 @@ function isCorrect(question, userAnswer) {
   return String(userAnswer) === String(correct);
 }
 
+// ==================== MAIN SOLUTIONS CLIENT ====================
+
 export default function SolutionsClient({
   test,
   attempt,
+  user,
   questions: rawQuestions,
-  savedResponses,
+  savedResponses = {},
   questionAttemptMap = {},
   benchmarks = {},
 }) {
@@ -115,6 +125,8 @@ export default function SolutionsClient({
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [showPalette, setShowPalette] = useState(true);
   const [filter, setFilter] = useState("all");
+  const [language, setLanguage] = useState("English");
+  const [showQuestionPaperModal, setShowQuestionPaperModal] = useState(false);
 
   const currentQuestion = questions[currentIndex];
   const currentAnswer = currentQuestion ? answers[currentQuestion.id] : null;
@@ -163,17 +175,19 @@ export default function SolutionsClient({
       .map(({ idx }) => idx);
   }, [questions, answers, filter, questionAttemptMap]);
 
-  // ── STRICT FILTER TRANSITION ──
-  // If user changes filter, snap immediately to first question in that subset
+  // Snap to first question in filtered subset
   useEffect(() => {
     if (filteredIndices.length > 0 && !filteredIndices.includes(currentIndex)) {
       setCurrentIndex(filteredIndices[0]);
     }
   }, [filter, filteredIndices, currentIndex]);
 
-  // Compute stats
+  // Stats calculation
   const stats = useMemo(() => {
-    let correct = 0, wrong = 0, skipped = 0, marked = 0;
+    let correct = 0;
+    let wrong = 0;
+    let skipped = 0;
+    let marked = 0;
     for (const q of questions) {
       const ans = answers[q.id];
       const isMarked = questionAttemptMap[q.id]?.markedForReview;
@@ -190,9 +204,9 @@ export default function SolutionsClient({
     if (window.innerWidth < 1024) setShowPalette(false);
   }, []);
 
-  // ── STRICT FILTER NAVIGATION ──
   const goNext = useCallback(() => {
-    const list = filter === "all" ? questions.map((_, i) => i) : filteredIndices;
+    const list =
+      filter === "all" ? questions.map((_, i) => i) : filteredIndices;
     if (list.length === 0) return;
 
     const currentPos = list.indexOf(currentIndex);
@@ -202,7 +216,8 @@ export default function SolutionsClient({
   }, [filter, filteredIndices, currentIndex, questions]);
 
   const goPrev = useCallback(() => {
-    const list = filter === "all" ? questions.map((_, i) => i) : filteredIndices;
+    const list =
+      filter === "all" ? questions.map((_, i) => i) : filteredIndices;
     if (list.length === 0) return;
 
     const currentPos = list.indexOf(currentIndex);
@@ -238,28 +253,153 @@ export default function SolutionsClient({
     router.push(`/dashboard/tests/${test.id}/result/${attempt.id}`);
   };
 
-  // Determine local display tracking for active bottom nav stats
   const activePositionInFilter = filteredIndices.indexOf(currentIndex) + 1;
+  const isFirst =
+    filter === "all" ? currentIndex === 0 : activePositionInFilter <= 1;
+  const isLast =
+    filter === "all"
+      ? currentIndex === questions.length - 1
+      : activePositionInFilter >= filteredIndices.length;
 
   return (
-    <div className="fixed inset-0 bg-gray-50 dark:bg-slate-950 flex flex-col z-[9999] overflow-hidden">
-      {/* ── Top Bar ── */}
-      <SolutionTopBar
-        test={test}
-        stats={stats}
-        onExit={handleExit}
-        sections={sections}
-        currentSectionIndex={currentSectionIndex}
-        onSectionChange={goToSection}
-        sectionQuestionMap={sectionQuestionMap}
-        answers={answers}
-        filter={filter}
-        onFilterChange={setFilter}
-      />
+    <div
+      className="fixed inset-0 bg-[#f1f5f9] dark:bg-slate-950 flex flex-col z-[9999] overflow-hidden select-none font-sans"
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {/* ── 1. Topmost Navy Header (Matching Exam Engine) ── */}
+      <header className="bg-[#1c2e4a] text-white px-3 sm:px-5 py-2 flex items-center justify-between border-b border-slate-700 shadow-sm flex-shrink-0">
+        {/* Left: Test Title */}
+        <div className="flex items-center gap-1.5 min-w-0 pr-3">
+          <span className="text-xs sm:text-sm text-slate-200 font-normal hidden sm:inline">
+            Question Paper Name:
+          </span>
+          <span className="text-xs sm:text-sm text-amber-400 font-bold truncate">
+            {test.title}
+          </span>
+          <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/40 ml-2 hidden md:inline">
+            📖 Result & Solutions
+          </span>
+        </div>
 
-      {/* ── Main Content ── */}
-      <div className="flex flex-1 overflow-hidden">
-        <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Right: Language, Theme, Exit */}
+        <div className="flex items-center gap-3 sm:gap-4 flex-shrink-0">
+          <div className="hidden md:flex items-center gap-1 text-xs text-slate-200">
+            <span>View In:</span>
+            <select
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-400 rounded px-1.5 py-0.5 text-xs focus:outline-none cursor-pointer"
+            >
+              <option value="English">English</option>
+              <option value="Hindi">Hindi</option>
+            </select>
+          </div>
+
+          <div className="flex items-center">
+            <ThemeToggle />
+          </div>
+
+          <button
+            onClick={handleExit}
+            className="bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-xs sm:text-sm px-3.5 py-1.5 rounded transition-colors shadow-sm cursor-pointer"
+          >
+            ← Back to Result
+          </button>
+        </div>
+      </header>
+
+      {/* ── 2. Sections Sub-Bar & Solution Filter Tabs ── */}
+      <div className="bg-[#e2e8f0] dark:bg-slate-800/90 border-b border-gray-300 dark:border-slate-700 px-3 sm:px-5 py-1 flex items-center justify-between gap-2 overflow-x-auto scrollbar-none flex-shrink-0">
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none flex-1">
+          <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex-shrink-0 pr-1">
+            Sections:
+          </span>
+
+          {hasSections ? (
+            <div className="flex items-center gap-1.5">
+              {sections.map((sec, idx) => {
+                const isActive = idx === currentSectionIndex;
+                const qs = sectionQuestionMap?.get(sec.id) || [];
+                return (
+                  <button
+                    key={sec.id}
+                    onClick={() => goToSection(idx)}
+                    className={`px-3.5 py-1 text-xs font-bold rounded-t transition-all cursor-pointer whitespace-nowrap border ${
+                      isActive
+                        ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 border-blue-500 border-b-transparent shadow-sm"
+                        : "bg-[#cbd5e1] dark:bg-slate-700 text-slate-700 dark:text-slate-300 border-transparent hover:bg-slate-300 dark:hover:bg-slate-600"
+                    }`}
+                  >
+                    {sec.name} ({qs.length})
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="px-3.5 py-1 text-xs font-bold rounded-t bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 border border-blue-500 border-b-transparent">
+              All Questions ({questions.length})
+            </div>
+          )}
+
+          {/* Filter Pills */}
+          <div className="flex items-center gap-1 border-l border-gray-300 dark:border-slate-700 pl-3 ml-2 flex-shrink-0">
+            <button
+              onClick={() => setFilter("all")}
+              className={`px-2.5 py-0.5 rounded text-xs font-bold cursor-pointer transition-all ${
+                filter === "all"
+                  ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm"
+                  : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-300"
+              }`}
+            >
+              All ({stats.total})
+            </button>
+            <button
+              onClick={() => setFilter("correct")}
+              className={`px-2.5 py-0.5 rounded text-xs font-bold cursor-pointer transition-all ${
+                filter === "correct"
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "bg-emerald-50 border border-emerald-500 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200"
+              }`}
+            >
+              Correct ({stats.correct})
+            </button>
+            <button
+              onClick={() => setFilter("wrong")}
+              className={`px-2.5 py-0.5 rounded text-xs font-bold cursor-pointer transition-all ${
+                filter === "wrong"
+                  ? "bg-rose-600 text-white shadow-sm"
+                  : "bg-rose-50 border border-rose-500 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-200"
+              }`}
+            >
+              Incorrect ({stats.wrong})
+            </button>
+            <button
+              onClick={() => setFilter("skipped")}
+              className={`px-2.5 py-0.5 rounded text-xs font-bold cursor-pointer transition-all ${
+                filter === "skipped"
+                  ? "bg-slate-600 text-white shadow-sm"
+                  : "bg-slate-50 border border-slate-500 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300"
+              }`}
+            >
+              Skipped ({stats.skipped})
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile palette toggle button */}
+        <button
+          onClick={() => setShowPalette((p) => !p)}
+          className="lg:hidden px-2.5 py-1 bg-blue-600 text-white rounded text-xs font-bold flex-shrink-0 cursor-pointer"
+        >
+          {showPalette ? "Hide Palette" : "View Palette"}
+        </button>
+      </div>
+
+      {/* ── 3. Main Split View (Question Left + Palette Right) ── */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Left: Question Pane */}
+        <main className="flex-1 flex flex-col bg-white dark:bg-slate-950 overflow-hidden">
+          {/* Scrollable Question Content Area */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {currentQuestion ? (
               <SolutionQuestionDisplay
@@ -276,27 +416,68 @@ export default function SolutionsClient({
                 isMarked={markedForReview.has(currentQuestion.id)}
               />
             ) : (
-              <div className="text-center text-gray-500 mt-20">
+              <div className="text-center py-20 text-slate-400 text-sm">
                 No matching questions found for this filter.
               </div>
             )}
           </div>
 
-          <SolutionBottomNav
-            currentIndex={currentIndex}
-            totalQuestions={questions.length}
-            onPrev={goPrev}
-            onNext={goNext}
-            onTogglePalette={() => setShowPalette((p) => !p)}
-            isCorrect={currentIsCorrect}
-            attempted={currentAttempted}
-            filter={filter}
-            filteredCount={filteredIndices.length}
-            activePositionInFilter={activePositionInFilter}
-          />
-        </div>
+          {/* Bottom Action Strip (Matching Exam Engine) */}
+          <footer className="bg-[#f8fafc] dark:bg-slate-900 border-t border-gray-300 dark:border-slate-800 px-4 py-2.5 flex items-center justify-between flex-wrap gap-2 flex-shrink-0">
+            {/* Left status info */}
+            <div className="flex items-center gap-2">
+              <div
+                className={`px-3 py-1.5 rounded text-xs font-bold ${
+                  !currentAttempted
+                    ? "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-300 dark:border-slate-700"
+                    : currentIsCorrect
+                      ? "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                      : "bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800"
+                }`}
+              >
+                {!currentAttempted
+                  ? "○ Skipped"
+                  : currentIsCorrect
+                    ? "✓ Correct"
+                    : "✗ Incorrect"}
+              </div>
 
-        {showPalette && (
+              <span className="text-xs text-slate-500 font-semibold pl-2">
+                {filter === "all" ? (
+                  `Question ${currentIndex + 1} of ${questions.length}`
+                ) : (
+                  `Question ${activePositionInFilter} of ${filteredIndices.length} (${filter})`
+                )}
+              </span>
+            </div>
+
+            {/* Right navigation buttons */}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={goPrev}
+                disabled={isFirst}
+                className="bg-[#cbd5e1] hover:bg-[#b0bec5] dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 disabled:opacity-40 text-xs sm:text-sm font-semibold px-3.5 sm:px-4 py-2 rounded transition-colors cursor-pointer"
+              >
+                « Previous
+              </button>
+
+              <button
+                onClick={goNext}
+                disabled={isLast}
+                className="bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs sm:text-sm font-bold px-4 sm:px-5 py-2 rounded transition-colors shadow-sm cursor-pointer disabled:opacity-40"
+              >
+                Next »
+              </button>
+            </div>
+          </footer>
+        </main>
+
+        {/* Right: Question Palette Sidebar */}
+        <aside
+          className={`${
+            showPalette ? "block" : "hidden"
+          } lg:block w-full lg:w-80 flex-shrink-0 h-full fixed lg:static inset-0 z-40 lg:z-auto bg-white dark:bg-slate-900`}
+        >
           <SolutionPalette
             questions={questions}
             answers={answers}
@@ -304,193 +485,84 @@ export default function SolutionsClient({
             currentIndex={currentIndex}
             onGoToQuestion={goToQuestion}
             onClose={() => setShowPalette(false)}
+            user={user}
+            onOpenQuestionPaper={() => setShowQuestionPaperModal(true)}
+            onExit={handleExit}
             sections={hasSections ? sections : undefined}
             currentSectionIndex={currentSectionIndex}
             sectionQuestionMap={sectionQuestionMap}
-            stats={stats}
             filter={filter}
             filteredIndices={filteredIndices}
           />
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ── SUB-COMPONENTS ──
-
-function SolutionTopBar({
-  test,
-  stats,
-  onExit,
-  sections,
-  currentSectionIndex,
-  onSectionChange,
-  sectionQuestionMap,
-  answers,
-  filter,
-  onFilterChange,
-}) {
-  const hasSections = sections && sections.length > 0;
-
-  const filters = [
-    { key: "all", label: "All", count: stats.total, color: "bg-gray-900 dark:bg-white text-white dark:text-gray-900" },
-    { key: "correct", label: "Correct", count: stats.correct, color: "bg-green-500 text-white" },
-    { key: "wrong", label: "Wrong", count: stats.wrong, color: "bg-red-500 text-white" },
-    { key: "skipped", label: "Skipped", count: stats.skipped, color: "bg-gray-500 text-white" },
-    { key: "marked", label: "Marked", count: stats.marked, color: "bg-purple-500 text-white" },
-  ];
-
-  function getSectionProgress(section) {
-    if (!sectionQuestionMap) return { answered: 0, total: 0 };
-    const qs = sectionQuestionMap.get(section.id) || [];
-    const answered = qs.filter((q) => answers[q.id] !== undefined).length;
-    return { answered, total: qs.length };
-  }
-
-  return (
-    <div className="bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 flex-shrink-0 select-none">
-      <div className="px-4 py-2.5 flex items-center gap-3 flex-wrap">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-bold uppercase tracking-wide">
-              📖 Solutions
-            </span>
-            <h1 className="font-heading font-bold text-sm sm:text-base truncate">
-              {test.title}
-            </h1>
-          </div>
-         
-        </div>
-
-        <ThemeToggle />
-
-        <button
-          onClick={onExit}
-          className="bg-primary hover:bg-primary-hover text-white font-bold text-sm px-4 py-2 rounded-xl transition-colors cursor-pointer"
-        >
-          ← Back to Result
-        </button>
+        </aside>
       </div>
 
-      <div className="px-4 pb-2 flex items-center gap-1.5 overflow-x-auto scrollbar-hide border-t border-gray-100 dark:border-slate-800 pt-2">
-        {filters.map((f) => (
-          <button
-            key={`top-filter-${f.key}`}
-            onClick={() => onFilterChange(f.key)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex-shrink-0 cursor-pointer ${
-              filter === f.key
-                ? f.color + " shadow-md"
-                : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-            }`}
-          >
-            <span>{f.label}</span>
-            <span className={`text-xs px-1.5 py-0.5 rounded-full font-bold ${
-              filter === f.key ? "bg-white/25" : "bg-white dark:bg-slate-900"
-            }`}>
-              {f.count}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {hasSections && (
-        <div className="px-4 pb-2 flex items-center gap-1.5 overflow-x-auto scrollbar-hide border-t border-gray-100 dark:border-slate-800 pt-2">
-          {sections.map((section, idx) => {
-            const isActive = idx === currentSectionIndex;
-            const { answered, total } = getSectionProgress(section);
-
-            return (
+      {/* ── 4. Question Paper View Modal (Matching Exam Engine) ── */}
+      {showQuestionPaperModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[99999] flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-w-4xl w-full h-[85vh] flex flex-col overflow-hidden">
+            <div className="p-4 bg-[#1c2e4a] text-white flex items-center justify-between flex-shrink-0">
+              <h2 className="font-bold text-sm sm:text-base">
+                Question Paper: {test.title}
+              </h2>
               <button
-                key={`section-tab-${section.id}`}
-                onClick={() => onSectionChange(idx)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex-shrink-0 border cursor-pointer ${
-                  isActive
-                    ? "bg-primary text-white border-primary"
-                    : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-600 dark:text-gray-300 hover:border-primary/50"
-                }`}
+                onClick={() => setShowQuestionPaperModal(false)}
+                className="text-white hover:text-amber-400 font-bold text-sm cursor-pointer"
               >
-                <span>{section.name}</span>
-                <span className={`text-xs px-1.5 py-0.5 rounded-full font-bold ${
-                  isActive ? "bg-white/20 text-white" : "bg-gray-100 dark:bg-slate-700 text-gray-500"
-                }`}>
-                  {answered}/{total}
-                </span>
+                ✕ Close
               </button>
-            );
-          })}
+            </div>
+            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              {questions.map((q, idx) => {
+                const userAns = answers[q.id];
+                const attempted = userAns !== undefined && userAns !== null;
+                const correct = isCorrect(q, userAns);
+
+                return (
+                  <div
+                    key={q.id}
+                    className="border-b border-gray-200 dark:border-slate-800 pb-4"
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="font-bold text-sm text-slate-800 dark:text-slate-200">
+                        Q{idx + 1}. <LatexRenderer text={q.text} />
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                          !attempted
+                            ? "bg-slate-100 text-slate-600"
+                            : correct
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-rose-100 text-rose-700"
+                        }`}
+                      >
+                        {!attempted
+                          ? "Skipped"
+                          : correct
+                            ? "Correct"
+                            : "Incorrect"}
+                      </span>
+                    </div>
+
+                    {q.options && Array.isArray(q.options) && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-4 text-xs text-slate-600 dark:text-slate-400 mt-2">
+                        {q.options.map((opt, oi) => (
+                          <div key={oi}>
+                            ({oi + 1}){" "}
+                            <LatexRenderer
+                              text={typeof opt === "object" ? opt.text : opt}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function SolutionBottomNav({
-  currentIndex,
-  totalQuestions,
-  onPrev,
-  onNext,
-  onTogglePalette,
-  isCorrect,
-  attempted,
-  filter,
-  filteredCount,
-  activePositionInFilter,
-}) {
-  const isFirst = filter === "all" ? currentIndex === 0 : activePositionInFilter <= 1;
-  const isLast = filter === "all" ? currentIndex === totalQuestions - 1 : activePositionInFilter >= filteredCount;
-
-  return (
-    <div className="bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 px-4 py-3 flex-shrink-0 select-none">
-      <div className="flex items-center gap-2">
-        <button
-          onClick={onTogglePalette}
-          className="lg:hidden p-2 rounded-lg border border-gray-200 dark:border-slate-700 text-sm font-semibold cursor-pointer"
-        >
-          🗂️
-        </button>
-
-        <div className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-          !attempted
-            ? "bg-gray-100 dark:bg-slate-800 text-gray-500"
-            : isCorrect
-              ? "bg-green-100 dark:bg-green-950/30 text-green-700 dark:text-green-400"
-              : "bg-red-100 dark:bg-red-950/30 text-red-700 dark:text-red-400"
-        }`}>
-          {!attempted ? "○ Skipped" : isCorrect ? "✓ Correct" : "✗ Wrong"}
-        </div>
-
-        <div className="flex-1" />
-
-        <button
-          onClick={onPrev}
-          disabled={isFirst}
-          className="px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 text-sm font-semibold disabled:opacity-30 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-        >
-          ← Prev
-        </button>
-
-        <span className="text-sm text-gray-500 min-w-[100px] text-center font-semibold">
-          {filter === "all" ? (
-            `${currentIndex + 1} / ${totalQuestions}`
-          ) : (
-            <>
-              {activePositionInFilter} / {filteredCount}
-              <span className="block text-[9px] text-primary font-bold uppercase tracking-wider mt-0.5">
-                {filter} filter
-              </span>
-            </>
-          )}
-        </span>
-
-        <button
-          onClick={onNext}
-          disabled={isLast}
-          className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-bold disabled:opacity-30 transition-colors cursor-pointer"
-        >
-          Next →
-        </button>
-      </div>
     </div>
   );
 }
