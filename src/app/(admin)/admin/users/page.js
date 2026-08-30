@@ -12,6 +12,7 @@ export default async function AdminUsersPage({ searchParams }) {
       OR: [
         { name: { contains: params.search, mode: "insensitive" } },
         { email: { contains: params.search, mode: "insensitive" } },
+        { rollNo: { contains: params.search, mode: "insensitive" } },
       ],
     }),
     ...(params.role && { role: params.role }),

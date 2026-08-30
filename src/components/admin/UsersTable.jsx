@@ -428,6 +428,11 @@ function UserRow({
           <div>
             <div className="font-semibold text-sm">{user.name}</div>
             <div className="text-xs text-gray-500">{user.email}</div>
+            {user.rollNo && (
+              <div className="text-[11px] font-mono text-primary font-bold">
+                Roll: {user.rollNo}
+              </div>
+            )}
           </div>
         </Link>
       </td>

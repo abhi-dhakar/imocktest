@@ -7,6 +7,7 @@ import CloudinaryImage from "../CloudinaryImage";
 export default function UserDetailsClient({ user }) {
   const router = useRouter();
   const [processing, setProcessing] = useState(false);
+  const [rollNoInput, setRollNoInput] = useState(user.rollNo || "");
 
   const initials = user.name
     ? user.name
@@ -147,6 +148,12 @@ export default function UserDetailsClient({ user }) {
               <dd className="font-semibold mt-0.5">{user.name}</dd>
             </div>
             <div>
+              <dt className="text-xs text-gray-500">Roll Number</dt>
+              <dd className="font-mono text-xs font-bold text-primary mt-0.5">
+                {user.rollNo || "Not assigned"}
+              </dd>
+            </div>
+            <div>
               <dt className="text-xs text-gray-500">Email</dt>
               <dd className="mt-0.5">{user.email}</dd>
             </div>
@@ -194,7 +201,31 @@ export default function UserDetailsClient({ user }) {
         {/* Actions */}
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5">
           <h3 className="font-bold mb-4">Actions</h3>
-          <div className="space-y-2">
+          <div className="space-y-3">
+            {/* Assign/Edit Roll Number */}
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700">
+              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+                Assign / Edit Roll Number
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={rollNoInput}
+                  onChange={(e) => setRollNoInput(e.target.value)}
+                  placeholder="e.g. 202610928 or ROLL-A101"
+                  className="flex-1 px-3 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-lg dark:bg-slate-800 focus:outline-none focus:border-primary uppercase"
+                />
+                <button
+                  type="button"
+                  disabled={processing}
+                  onClick={() => handleAction({ rollNo: rollNoInput.trim() || null })}
+                  className="bg-primary hover:bg-primary-hover text-white text-xs font-bold px-3 py-1.5 rounded-lg disabled:opacity-50 cursor-pointer"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+
             <button
               onClick={() => handleAction({ isPremium: !user.isPremium })}
               disabled={processing}

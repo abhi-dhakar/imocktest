@@ -11,7 +11,7 @@ export default function ExamTimer({ initialSeconds, onTimeUp }) {
   useEffect(() => {
     deadlineRef.current = Date.now() + initialSeconds * 1000;
 
-    // ─── Web Worker for background accuracy ─────────────
+    // Web Worker for background accuracy
     const workerCode = `
       let deadline = null;
       let interval = null;
@@ -58,7 +58,7 @@ export default function ExamTimer({ initialSeconds, onTimeUp }) {
 
       URL.revokeObjectURL(url);
     } catch (err) {
-      // Fallback: setTimeout chain with Date.now()
+      // Fallback
       const fallbackTick = () => {
         const remaining = Math.max(
           0,
@@ -91,27 +91,20 @@ export default function ExamTimer({ initialSeconds, onTimeUp }) {
   const mins = Math.floor((seconds % 3600) / 60);
   const secs = seconds % 60;
 
-  const isWarning = seconds < 300;
-  const isDanger = seconds < 60;
-
   const pad = (n) => String(n).padStart(2, "0");
+  const formattedTime =
+    hours > 0
+      ? `${pad(hours)}:${pad(mins)}:${pad(secs)}`
+      : `${pad(mins)}:${pad(secs)}`;
 
   return (
-    <div
-      className={`flex items-center gap-2 px-3 py-1.5 rounded-xl font-mono font-bold text-sm border ${
-        isDanger
-          ? "bg-red-50 dark:bg-red-950/30 border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 animate-pulse"
-          : isWarning
-            ? "bg-yellow-50 dark:bg-yellow-950/30 border-yellow-300 dark:border-yellow-800 text-yellow-600 dark:text-yellow-400"
-            : "bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-300"
-      }`}
-    >
+    <div className="flex items-center gap-2 bg-[#0f172a]/90 text-white border border-slate-700/60 px-3.5 py-1 rounded-full text-xs sm:text-sm font-semibold tracking-wide shadow-inner">
       <svg
-        className="h-4 w-4"
+        className="h-4 w-4 text-amber-400"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
-        strokeWidth={2}
+        strokeWidth={2.2}
       >
         <path
           strokeLinecap="round"
@@ -119,9 +112,10 @@ export default function ExamTimer({ initialSeconds, onTimeUp }) {
           d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"
         />
       </svg>
-      {hours > 0
-        ? `${pad(hours)}:${pad(mins)}:${pad(secs)}`
-        : `${pad(mins)}:${pad(secs)}`}
+      <span className="text-slate-200">Time Left:</span>
+      <span className="text-amber-400 font-mono font-bold text-sm tracking-wider">
+        {formattedTime}
+      </span>
     </div>
   );
 }

@@ -125,6 +125,11 @@ export default async function AttemptPage({ params }) {
     <ExamClient
       test={test}
       attempt={attempt}
+      user={{
+        name: user.name,
+        image: user.image,
+        rollNo: user.rollNo || user.id.slice(-9).toUpperCase(),
+      }}
       questions={questions}
       timeRemainingSeconds={timeRemainingSeconds}
       savedResponses={responses}

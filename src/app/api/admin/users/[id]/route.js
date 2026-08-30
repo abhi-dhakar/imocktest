@@ -48,6 +48,7 @@ export async function PATCH(request, { params }) {
       "hasOnboarded",
       "targetExamId",
       "name",
+      "rollNo",
     ];
     allowed.forEach((field) => {
       if (body[field] !== undefined) updateData[field] = body[field];

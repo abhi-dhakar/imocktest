@@ -100,6 +100,14 @@ export default function DashboardSettingsClient({ user }) {
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
+              Roll Number
+            </label>
+            <div className="text-sm font-semibold bg-gray-50 dark:bg-slate-800 rounded-xl px-4 py-3 text-primary">
+              {user.rollNo || (user.id ? user.id.slice(-9).toUpperCase() : "Not Assigned")}
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
               Email
             </label>
             <div className="flex items-center gap-2">
