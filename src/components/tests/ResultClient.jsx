@@ -7,19 +7,19 @@ import RankPercentileCard from "./analytics/RankPercentileCard";
 import ScoreDistributionChart from "./analytics/ScoreDistributionChart";
 import PerformanceRadar from "./analytics/PerformanceRadar";
 import CircularProgress from "./analytics/CircularProgress";
-import SolutionsViewer from "./SolutionsViewer";
 import AnswerPieChart from "./analytics/AnswerPieChart";
 import ComparisonBarChart from "./analytics/ComparisonBarChart";
 import AttemptTrendChart from "./analytics/AttemptTrendChart";
 import SectionBreakdownChart from "./analytics/SectionBreakdownChart";
+
 export default function ResultClient({
   attempt,
   test,
-  testQuestions,
+  testQuestions = [],
   questionAttemptMap = {},
-  previousAttempts,
-  percent,
-  user,
+  previousAttempts = [],
+  percent = 0,
+  user = {},
   sections = [],
   sectionStats = [],
   unassignedStats = null,
@@ -50,125 +50,479 @@ export default function ResultClient({
   };
 
   const responses = attempt.responses || {};
-  const answers = responses.answers || {};
   const tabSwitchCount = responses.tabSwitchCount || 0;
 
+  const totalAttempted = (attempt.totalCorrect || 0) + (attempt.totalWrong || 0);
   const accuracy =
-    attempt.totalCorrect + attempt.totalWrong > 0
-      ? Math.round(
-          (attempt.totalCorrect / (attempt.totalCorrect + attempt.totalWrong)) *
-            100,
-        )
+    totalAttempted > 0
+      ? Math.round(((attempt.totalCorrect || 0) / totalAttempted) * 100)
       : 0;
 
   const gradeLabel =
     percent >= 90 ? "Outstanding" :
-    percent >= 80 ? "Excellent" :
-    percent >= 70 ? "Very Good" :
-    percent >= 60 ? "Good" :
-    percent >= 40 ? "Average" : "Needs Improvement";
+      percent >= 80 ? "Excellent" :
+        percent >= 70 ? "Very Good" :
+          percent >= 60 ? "Good" :
+            percent >= 40 ? "Average" : "Needs Improvement";
 
-  const gradeGradient =
-    percent >= 80 ? "from-emerald-500 to-green-700" :
-    percent >= 60 ? "from-blue-500 to-primary" :
-    percent >= 40 ? "from-amber-500 to-orange-600" :
-    "from-red-500 to-red-700";
+  const submissionDate = attempt.submittedAt || attempt.createdAt;
+  const formattedDate = submissionDate
+    ? new Date(submissionDate).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+    : "—";
+
+  const handlePrint = () => {
+    window.print();
+  };
 
   const tabs = [
-    { key: "overview", label: "Overview", icon: "📊" },
+    { key: "overview", label: "Overview & Scorecard", icon: "📊" },
     { key: "rank", label: "Rank & Percentile", icon: "🏆" },
-    { key: "sections", label: "Sections", icon: "📚", hidden: !hasSections },
-    { key: "time", label: "Time Analysis", icon: "⏱" },
-    { key: "solutions", label: "Solutions", icon: "📖" },
+    { key: "sections", label: "Sectional Breakdown", icon: "📚", hidden: !hasSections },
+    { key: "time", label: "Speed & Timing", icon: "⏱" },
+    { key: "solutions", label: "Detailed Solutions", icon: "📖" },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 font-sans select-none">
       {/* ═══════════════════════════════════════════════════
-          HERO SCORE CARD
+          1. TOP HEADER / MASTHEAD BAR
       ═══════════════════════════════════════════════════ */}
-      <div
-        className={`bg-gradient-to-br ${gradeGradient} rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden shadow-xl`}
-      >
-        <div className="absolute -top-20 -right-20 h-64 w-64 rounded-full bg-white/10" />
-        <div className="absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-white/5" />
-
-        <div className="relative z-10 grid md:grid-cols-2 gap-6 items-center">
-          {/* Left: Score */}
-          <div>
-            <div className="text-xs uppercase tracking-widest text-white/70 font-bold mb-2">
-              Your Result
-            </div>
-            <div className="flex items-baseline gap-3">
-              <span className="text-7xl sm:text-8xl font-extrabold leading-none">
-                {Math.round(percent)}
-              </span>
-              <span className="text-3xl font-bold text-white/80">%</span>
-            </div>
-            <div className="font-heading text-2xl font-bold mt-2">
-              {gradeLabel}
-            </div>
-            <p className="text-white/80 text-sm mt-1">{test.title}</p>
-
-            {rankData.rank && (
-              <div className="mt-4 flex items-center gap-3">
-                <div className="bg-white/20 backdrop-blur-sm px-3 py-1.5 rounded-lg">
-                  <span className="text-xs text-white/80">Rank</span>
-                  <div className="text-lg font-extrabold">
-                    #{rankData.rank}
-                    <span className="text-xs text-white/70 ml-1">
-                      /{rankData.totalAttempts}
-                    </span>
-                  </div>
-                </div>
-                <div className="bg-white/20 backdrop-blur-sm px-3 py-1.5 rounded-lg">
-                  <span className="text-xs text-white/80">Percentile</span>
-                  <div className="text-lg font-extrabold">
-                    {rankData.percentile?.toFixed(1)}%
-                  </div>
-                </div>
-              </div>
-            )}
+      <div className="bg-[#1c2e4a] text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-slate-700 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            <span className="text-[10px] font-extrabold uppercase tracking-widest bg-blue-500/30 text-blue-300 px-2.5 py-0.5 rounded border border-blue-400/30">
+              Official Assessment Scorecard
+            </span>
+            <span className="text-xs text-slate-300">
+              Exam ID: <span className="font-mono text-slate-200">{test.id.slice(-8).toUpperCase()}</span>
+            </span>
           </div>
-
-          {/* Right: Circular Progress */}
-          <div className="flex justify-center md:justify-end">
-            <CircularProgress
-              percent={percent}
-              size={200}
-              strokeWidth={14}
-              trackColor="rgba(255,255,255,0.2)"
-              progressColor="white"
-              label={`${score}/${totalMarks}`}
-              sublabel="Marks"
-            />
-          </div>
+          <h1 className="text-lg sm:text-xl font-bold text-amber-400">
+            {test.title}
+          </h1>
+          <p className="text-xs text-slate-300 mt-0.5">
+            Conducted via iMockTest Secure Examination Environment
+          </p>
         </div>
 
-        {/* Quick Stats Bar */}
-        <div className="relative z-10 mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <HeroStat icon="✓" label="Correct" value={attempt.totalCorrect || 0} />
-          <HeroStat icon="✗" label="Wrong" value={attempt.totalWrong || 0} />
-          <HeroStat icon="○" label="Skipped" value={attempt.totalSkipped || 0} />
-          <HeroStat icon="🎯" label="Accuracy" value={`${accuracy}%`} />
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            onClick={handlePrint}
+            className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-600 transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>🖨️</span>
+            <span>Print Scorecard</span>
+          </button>
+
+          <Link
+            href={`/dashboard/tests/${test.id}/result/${attempt.id}/solutions`}
+            className="bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>📖</span>
+            <span>Open Solution Engine</span>
+            <span>→</span>
+          </Link>
         </div>
       </div>
 
       {/* ═══════════════════════════════════════════════════
-          TABS NAVIGATION
+          2. CANDIDATE IDENTITY & EXAM PARTICULARS ( Box)
       ═══════════════════════════════════════════════════ */}
-      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-1.5 flex gap-1 overflow-x-auto scrollbar-hide sticky top-4 z-30 shadow-sm">
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div className="bg-[#e2e8f0] dark:bg-slate-800/80 px-5 py-2.5 border-b border-gray-300 dark:border-slate-700 flex items-center justify-between">
+          <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+            Candidate Particulars & Test Attendance Summary
+          </span>
+          <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-full border border-emerald-300 dark:border-emerald-800">
+            ✓ Evaluated
+          </span>
+        </div>
+
+        <div className="p-5 flex flex-col md:flex-row items-center md:items-start gap-5">
+          {/* Candidate Photo Box */}
+          <div className="h-28 w-24 flex-shrink-0 border-2 border-gray-300 dark:border-slate-700 bg-gray-100 dark:bg-slate-800 rounded-lg flex flex-col items-center justify-center overflow-hidden shadow-inner">
+            {user?.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={user.image}
+                alt="Candidate"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="text-xs font-bold text-gray-400 dark:text-gray-500 tracking-wider">
+                PHOTO
+              </span>
+            )}
+          </div>
+
+          {/* Candidate Details Grid */}
+          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3.5 text-xs sm:text-sm w-full">
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 block text-[11px] uppercase tracking-wide">
+                Candidate Name
+              </span>
+              <span className="font-bold text-slate-800 dark:text-slate-100 text-sm sm:text-base">
+                {user?.name || "Student"}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 block text-[11px] uppercase tracking-wide">
+                Candidate Roll Number
+              </span>
+              <span className="font-mono font-extrabold text-blue-700 dark:text-blue-400 text-sm sm:text-base">
+                {user?.rollNo || "Not Assigned"}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 block text-[11px] uppercase tracking-wide">
+                Candidate Email ID
+              </span>
+              <span className="font-medium text-slate-700 dark:text-slate-300 truncate block">
+                {user?.email || "—"}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 block text-[11px] uppercase tracking-wide">
+                Test Date & Submission Time
+              </span>
+              <span className="font-medium text-slate-800 dark:text-slate-200">
+                {formattedDate}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 block text-[11px] uppercase tracking-wide">
+                Duration Allowed vs Time Taken
+              </span>
+              <span className="font-medium text-slate-800 dark:text-slate-200">
+                {test.duration} mins / <strong className="text-primary">{formatTime(timeTakenSec)}</strong>
+              </span>
+            </div>
+
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 block text-[11px] uppercase tracking-wide">
+                Active Solving Time
+              </span>
+              <span className="font-medium text-slate-800 dark:text-slate-200">
+                {activeTimeMs ? formatMs(activeTimeMs) : formatTime(timeTakenSec)}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ═══════════════════════════════════════════════════
+          3. SCORECARD HERO METRIC & STATUS MATRIX
+      ═══════════════════════════════════════════════════ */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Left 2 Cols: Main Score & Performance */}
+        <div className="lg:col-span-2 bg-gradient-to-br from-[#1c2e4a] via-[#1e3a5f] to-[#0f172a] rounded-2xl p-6 text-white relative overflow-hidden shadow-lg border border-slate-700 flex flex-col justify-between">
+          <div className="absolute -top-16 -right-16 h-48 w-48 rounded-full bg-blue-500/10 blur-2xl pointer-events-none" />
+
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <span className="text-xs font-bold uppercase tracking-widest text-slate-300 bg-white/10 px-3 py-1 rounded-md">
+                Cumulative Result
+              </span>
+              <span className="text-xs font-bold text-amber-400 bg-amber-400/10 px-3 py-1 rounded-md border border-amber-400/20">
+                Grade: {gradeLabel}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
+              <div>
+                <div className="text-xs text-slate-300 font-medium">Marks Obtained</div>
+                <div className="flex items-baseline gap-2 mt-1">
+                  <span className="text-5xl sm:text-6xl font-black text-white font-mono">
+                    {score}
+                  </span>
+                  <span className="text-xl font-bold text-slate-400">
+                    / {totalMarks}
+                  </span>
+                </div>
+                <div className="text-sm font-semibold text-emerald-400 mt-1">
+                  Score: {Math.round(percent)}%
+                </div>
+              </div>
+
+              {/* Circular Meter */}
+              <div className="flex justify-center sm:justify-end">
+                <CircularProgress
+                  percent={percent}
+                  size={150}
+                  strokeWidth={12}
+                  trackColor="rgba(255,255,255,0.15)"
+                  progressColor="#38bdf8"
+                  label={`${Math.round(percent)}%`}
+                  sublabel="Score"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Rank & Percentile Bar */}
+          <div className="mt-6 pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="bg-white/10 rounded-xl p-2.5 text-center">
+              <span className="text-[10px] uppercase tracking-wider text-slate-300 block">All-India Rank</span>
+              <span className="text-lg font-black text-white font-mono">
+                {rankData.rank ? `#${rankData.rank}` : "—"}
+              </span>
+              {rankData.totalAttempts > 0 && (
+                <span className="text-[10px] text-slate-400 block">of {rankData.totalAttempts}</span>
+              )}
+            </div>
+
+            <div className="bg-white/10 rounded-xl p-2.5 text-center">
+              <span className="text-[10px] uppercase tracking-wider text-slate-300 block">Percentile</span>
+              <span className="text-lg font-black text-amber-300 font-mono">
+                {rankData.percentile != null ? `${rankData.percentile.toFixed(1)}%` : "—"}
+              </span>
+              <span className="text-[10px] text-slate-400 block">among test takers</span>
+            </div>
+
+            <div className="bg-white/10 rounded-xl p-2.5 text-center col-span-2 sm:col-span-1">
+              <span className="text-[10px] uppercase tracking-wider text-slate-300 block">Net Accuracy</span>
+              <span className="text-lg font-black text-emerald-400 font-mono">
+                {accuracy}%
+              </span>
+              <span className="text-[10px] text-slate-400 block">{totalAttempted} attempted</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right 1 Col: 5-Status Polygon Card */}
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+          <div className="border-b border-gray-100 dark:border-slate-800 pb-2.5 mb-3 flex items-center justify-between">
+            <h3 className="font-bold text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              Response Breakdown
+            </h3>
+            <span className="text-xs text-slate-400 font-medium font-mono">
+              Total: {testQuestions.length} Qs
+            </span>
+          </div>
+
+          <div className="space-y-2.5 text-xs">
+            {/* 1. Correct */}
+            <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="h-6 w-6 flex-shrink-0 bg-[#28a745] text-white font-bold flex items-center justify-center text-[11px] shadow-sm"
+                  style={{
+                    clipPath: "polygon(50% 0%, 100% 25%, 100% 100%, 0% 100%, 0% 25%)",
+                  }}
+                >
+                  ✓
+                </div>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  Answered Correct
+                </span>
+              </div>
+              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                {attempt.totalCorrect || 0}
+              </span>
+            </div>
+
+            {/* 2. Incorrect / Wrong */}
+            <div className="flex items-center justify-between p-2 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="h-6 w-6 flex-shrink-0 bg-[#dc3545] text-white font-bold flex items-center justify-center text-[11px] shadow-sm"
+                  style={{
+                    clipPath: "polygon(0% 0%, 100% 0%, 100% 75%, 50% 100%, 0% 75%)",
+                  }}
+                >
+                  ✗
+                </div>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  Answered Incorrect
+                </span>
+              </div>
+              <span className="font-mono font-bold text-rose-600 dark:text-rose-400 text-sm">
+                {attempt.totalWrong || 0}
+              </span>
+            </div>
+
+            {/* 3. Skipped */}
+            <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center gap-2.5">
+                <div className="h-6 w-6 flex-shrink-0 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-500 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center text-[11px] rounded-sm shadow-sm">
+                  ○
+                </div>
+                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  Unattempted / Skipped
+                </span>
+              </div>
+              <span className="font-mono font-bold text-slate-600 dark:text-slate-400 text-sm">
+                {attempt.totalSkipped || 0}
+              </span>
+            </div>
+
+            {/* 4. Violations */}
+            <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center gap-2.5">
+                <span className="text-base">
+                  {tabSwitchCount > 0 ? "⚠️" : "🛡️"}
+                </span>
+                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  Proctoring Alerts
+                </span>
+              </div>
+              <span
+                className={`font-mono font-bold text-xs ${tabSwitchCount > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+                  }`}
+              >
+                {tabSwitchCount > 0 ? `${tabSwitchCount} tab switch(es)` : "Clean Attempt"}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ═══════════════════════════════════════════════════
+          4.SECTIONAL PERFORMANCE MATRIX TABLE
+      ═══════════════════════════════════════════════════ */}
+      {hasSections && (
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+          <div className="bg-[#e2e8f0] dark:bg-slate-800/90 px-5 py-2.5 border-b border-gray-300 dark:border-slate-700 flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+              Section-wise Performance & Mark Matrix
+            </span>
+            <span className="text-xs text-slate-500 font-medium">
+              {sections.length} Sections Evaluated
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs sm:text-sm text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 border-b border-gray-200 dark:border-slate-800 font-bold">
+                  <th className="py-3 px-4">#</th>
+                  <th className="py-3 px-4">Section Name</th>
+                  <th className="py-3 px-4 text-center">Total Qs</th>
+                  <th className="py-3 px-4 text-center text-emerald-600 dark:text-emerald-400">Correct</th>
+                  <th className="py-3 px-4 text-center text-rose-600 dark:text-rose-400">Incorrect</th>
+                  <th className="py-3 px-4 text-center text-slate-500">Skipped</th>
+                  <th className="py-3 px-4 text-right">Marks Scored</th>
+                  <th className="py-3 px-4 text-center">Accuracy</th>
+                  <th className="py-3 px-4 text-right">Progress</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
+                {sectionStats.map(
+                  ({ section, totalQuestions, correct, wrong, skipped, earnedMarks, maxMarks, accuracy }, idx) => {
+                    const secPercent = maxMarks > 0 ? Math.round((earnedMarks / maxMarks) * 100) : 0;
+                    return (
+                      <tr
+                        key={section.id}
+                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="py-3 px-4 text-slate-400 font-mono font-bold">
+                          {idx + 1}
+                        </td>
+                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100">
+                          {section.name}
+                          {section.subject?.name && (
+                            <span className="ml-2 text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary font-normal">
+                              {section.subject.name}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-center font-mono">{totalQuestions}</td>
+                        <td className="py-3 px-4 text-center font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          {correct}
+                        </td>
+                        <td className="py-3 px-4 text-center font-mono font-bold text-rose-600 dark:text-rose-400">
+                          {wrong}
+                        </td>
+                        <td className="py-3 px-4 text-center font-mono text-slate-500">{skipped}</td>
+                        <td className="py-3 px-4 text-right font-mono font-extrabold text-blue-700 dark:text-blue-400">
+                          {earnedMarks} <span className="text-slate-400 font-normal">/ {maxMarks}</span>
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span
+                            className={`px-2 py-0.5 rounded font-bold text-xs ${accuracy >= 75
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                : accuracy >= 50
+                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                  : "bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+                              }`}
+                          >
+                            {accuracy}%
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="w-24 ml-auto h-2 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${secPercent >= 75
+                                  ? "bg-emerald-500"
+                                  : secPercent >= 50
+                                    ? "bg-blue-500"
+                                    : "bg-amber-500"
+                                }`}
+                              style={{ width: `${Math.min(secPercent, 100)}%` }}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  }
+                )}
+              </tbody>
+              <tfoot>
+                <tr className="bg-[#1c2e4a] text-white font-bold text-xs sm:text-sm">
+                  <td className="py-3 px-4" colSpan={2}>
+                    TOTAL / CUMULATIVE
+                  </td>
+                  <td className="py-3 px-4 text-center font-mono">{testQuestions.length}</td>
+                  <td className="py-3 px-4 text-center font-mono text-emerald-400">
+                    {attempt.totalCorrect || 0}
+                  </td>
+                  <td className="py-3 px-4 text-center font-mono text-rose-400">
+                    {attempt.totalWrong || 0}
+                  </td>
+                  <td className="py-3 px-4 text-center font-mono text-slate-300">
+                    {attempt.totalSkipped || 0}
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono font-extrabold text-amber-400">
+                    {score} / {totalMarks}
+                  </td>
+                  <td className="py-3 px-4 text-center font-mono text-emerald-300">
+                    {accuracy}%
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono text-amber-300">
+                    {Math.round(percent)}%
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════
+          5. DETAILED ANALYTICS NAVIGATION TABS
+      ═══════════════════════════════════════════════════ */}
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-1.5 flex gap-1.5 overflow-x-auto scrollbar-hide shadow-sm sticky top-4 z-30">
         {tabs
           .filter((t) => !t.hidden)
           .map((tab) => (
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                activeTab === tab.key
-                  ? "bg-primary text-white shadow-md shadow-primary/30"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800"
-              }`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${activeTab === tab.key
+                  ? "bg-[#1c2e4a] text-white shadow-md"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
             >
               <span>{tab.icon}</span>
               <span>{tab.label}</span>
@@ -177,65 +531,12 @@ export default function ResultClient({
       </div>
 
       {/* ═══════════════════════════════════════════════════
-          TAB CONTENT
+          6. TAB CONTENT SECTIONS
       ═══════════════════════════════════════════════════ */}
 
-      {/* ─── OVERVIEW TAB ─── */}
+      {/* ─── TAB: OVERVIEW & SCORECARD ─── */}
       {activeTab === "overview" && (
         <div className="space-y-6">
-          {/* Key Metrics Grid */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <MetricCard
-              icon="⏱"
-              label="Time Taken"
-              value={formatTime(timeTakenSec)}
-              subvalue={`of ${test.duration}m allowed`}
-            />
-            <MetricCard
-              icon="📝"
-              label="Questions"
-              value={testQuestions.length}
-              subvalue={`${attempt.totalCorrect || 0} correct`}
-            />
-            <MetricCard
-              icon="🎯"
-              label="Accuracy"
-              value={`${accuracy}%`}
-              subvalue="of attempted"
-              color={accuracy >= 70 ? "green" : accuracy >= 50 ? "yellow" : "red"}
-            />
-            <MetricCard
-              icon={tabSwitchCount > 0 ? "⚠️" : "✅"}
-              label="Violations"
-              value={tabSwitchCount}
-              subvalue={tabSwitchCount > 0 ? "detected" : "clean attempt"}
-              color={tabSwitchCount > 0 ? "red" : "green"}
-            />
-          </div>
-
-          {/* Active Time */}
-          {activeTimeMs && (
-            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center text-2xl">
-                  🎯
-                </div>
-                <div>
-                  <div className="font-bold text-sm text-gray-900 dark:text-gray-100">
-                    Active Solving Time
-                  </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Excludes idle time and tab-away periods
-                  </p>
-                </div>
-              </div>
-              <span className="text-2xl font-extrabold text-primary">
-                {formatMs(activeTimeMs)}
-              </span>
-            </div>
-          )}
-
-          {/* Performance Breakdown Chart */}
           <div className="grid md:grid-cols-2 gap-6">
             <AnswerPieChart
               correct={attempt.totalCorrect || 0}
@@ -244,27 +545,9 @@ export default function ResultClient({
               total={testQuestions.length}
             />
 
-            {/* Comparison with Toppers */}
             <ComparisonBarChart percent={percent} topperStats={topperStats} />
           </div>
 
-          {/* Tab Switch Warning */}
-          {tabSwitchCount > 0 && (
-            <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900 rounded-2xl p-5 flex items-start gap-4">
-              <div className="text-3xl">⚠️</div>
-              <div>
-                <h3 className="font-bold text-red-800 dark:text-red-200">
-                  Tab Switch Detected
-                </h3>
-                <p className="text-sm text-red-700 dark:text-red-400 mt-1">
-                  You switched tabs {tabSwitchCount} time
-                  {tabSwitchCount > 1 ? "s" : ""} during the test.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Previous Attempts */}
           <AttemptTrendChart
             previousAttempts={previousAttempts}
             currentPercent={percent}
@@ -273,7 +556,7 @@ export default function ResultClient({
         </div>
       )}
 
-      {/* ─── RANK TAB ─── */}
+      {/* ─── TAB: RANK & PERCENTILE ─── */}
       {activeTab === "rank" && (
         <div className="space-y-6">
           <RankPercentileCard
@@ -292,200 +575,67 @@ export default function ResultClient({
         </div>
       )}
 
-      {/* ─── SECTIONS TAB ─── */}
+      {/* ─── TAB: SECTIONS ─── */}
       {activeTab === "sections" && hasSections && (
         <div className="space-y-6">
           <PerformanceRadar sectionStats={sectionStats} />
-          
           <SectionBreakdownChart sectionStats={sectionStats} />
-
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800">
-              <h3 className="font-heading text-lg font-bold">Section Breakdown Details</h3>
-            </div>
-            <div className="divide-y divide-gray-100 dark:divide-slate-800">
-              {sectionStats.map(
-                ({ section, totalQuestions, correct, wrong, skipped, earnedMarks, maxMarks, accuracy }) => {
-                  const sectionPercent =
-                    maxMarks > 0 ? Math.round((earnedMarks / maxMarks) * 100) : 0;
-                  const barColor =
-                    sectionPercent >= 80 ? "bg-green-500" :
-                    sectionPercent >= 60 ? "bg-yellow-500" :
-                    sectionPercent >= 30 ? "bg-orange-500" : "bg-red-500";
-
-                  return (
-                    <div key={section.id} className="p-5">
-                      <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-gray-400 w-5">
-                            {section.order}
-                          </span>
-                          <div>
-                            <span className="font-semibold text-sm">
-                              {section.name}
-                            </span>
-                            {section.subject && (
-                              <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
-                                {section.subject.name}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className={`text-sm font-extrabold ${
-                            sectionPercent >= 60 ? "text-green-600" : "text-red-600"
-                          }`}>
-                            {earnedMarks}/{maxMarks}
-                          </span>
-                          <span className="text-xs text-gray-500">
-                            ({sectionPercent}%)
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="h-2 bg-gray-100 dark:bg-slate-700 rounded-full overflow-hidden mb-3">
-                        <div
-                          className={`h-full rounded-full transition-all ${barColor}`}
-                          style={{ width: `${Math.min(sectionPercent, 100)}%` }}
-                        />
-                      </div>
-
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <StatPill label="Correct" value={correct} total={totalQuestions}
-                          color="bg-green-100 dark:bg-green-950/30 text-green-700 dark:text-green-400" />
-                        <StatPill label="Wrong" value={wrong} total={totalQuestions}
-                          color="bg-red-100 dark:bg-red-950/30 text-red-700 dark:text-red-400" />
-                        <StatPill label="Skipped" value={skipped} total={totalQuestions}
-                          color="bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-gray-400" />
-                        {correct + wrong > 0 && (
-                          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 ml-auto">
-                            {accuracy}% accuracy
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                }
-              )}
-            </div>
-          </div>
         </div>
       )}
 
-      {/* ─── TIME ANALYSIS TAB ─── */}
+      {/* ─── TAB: TIME ANALYSIS ─── */}
       {activeTab === "time" && (
         <TimeAnalysis attemptId={attempt.id} testId={test.id} />
       )}
 
-   
+      {/* ─── TAB: DETAILED SOLUTIONS CTA BANNER ─── */}
+      {activeTab === "solutions" && (
+        <div className="bg-gradient-to-br from-[#1c2e4a] to-[#0f172a] rounded-2xl p-8 text-center text-white border border-slate-700 shadow-xl">
+          <div className="text-5xl mb-3">📖</div>
+          <h3 className="font-heading text-2xl font-bold text-amber-400 mb-2">
+            iMockTest Solution & Answer Key Engine
+          </h3>
+          <p className="text-sm text-slate-300 mb-6 max-w-lg mx-auto leading-relaxed">
+            Review the full question paper with question-by-question explanations,
+            detailed steps, peer benchmark stats, and iMockTest question palette navigation.
+          </p>
 
-{/* ─── SOLUTIONS TAB ─── */}
-{activeTab === "solutions" && (
-  <div className="bg-gradient-to-br from-primary/5 to-blue-500/5 border-2 border-dashed border-primary/30 rounded-2xl p-8 text-center">
-    <div className="text-6xl mb-4">📖</div>
-    <h3 className="font-heading text-2xl font-extrabold text-gray-900 dark:text-gray-100 mb-2">
-      View Full Solutions
-    </h3>
-    <p className="text-sm text-gray-600 dark:text-gray-400 mb-6 max-w-md mx-auto">
-      Open the full-screen solutions viewer with question-by-question explanations,
-      peer benchmarks, timing analysis, and filters.
-    </p>
-    <Link
-      href={`/dashboard/tests/${test.id}/result/${attempt.id}/solutions`}
-      className="inline-flex items-center gap-2 bg-primary hover:bg-primary-hover text-white font-bold px-6 py-3 rounded-xl transition-colors shadow-lg shadow-primary/30"
-    >
-      <span>Open Solutions Viewer</span>
-      <span>→</span>
-    </Link>
-
-    <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3 max-w-2xl mx-auto">
-      <FeaturePill icon="✓" label="Correct answers" />
-      <FeaturePill icon="💡" label="Explanations" />
-      <FeaturePill icon="⏱" label="Your timing" />
-      <FeaturePill icon="📊" label="Peer benchmark" />
-    </div>
-  </div>
-)}
+          <Link
+            href={`/dashboard/tests/${test.id}/result/${attempt.id}/solutions`}
+            className="inline-flex items-center gap-2 bg-[#0284c7] hover:bg-[#0369a1] text-white font-extrabold px-6 py-3.5 rounded-xl transition-all shadow-lg text-sm sm:text-base cursor-pointer"
+          >
+            <span>Launch Solution Engine</span>
+            <span>→</span>
+          </Link>
+        </div>
+      )}
 
       {/* ═══════════════════════════════════════════════════
-          ACTIONS
+          7. BOTTOM ACTION BUTTONS
       ═══════════════════════════════════════════════════ */}
-      <div className="flex flex-wrap gap-3 justify-center sm:justify-start pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-gray-200 dark:border-slate-800">
         <Link
           href="/dashboard/tests"
-          className="bg-primary hover:bg-primary-hover text-white font-bold px-6 py-3 rounded-xl transition-colors"
+          className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-primary transition-colors inline-flex items-center gap-1"
         >
-          Browse More Tests
+          ← Back to All Tests
         </Link>
-        <Link
-          href={`/dashboard/tests/${test.id}`}
-          className="border-2 border-gray-200 dark:border-slate-700 hover:border-primary text-gray-700 dark:text-gray-200 font-bold px-6 py-3 rounded-xl transition-colors"
-        >
-          Test Details
-        </Link>
-      </div>
-    </div>
-  );
-}
 
-// ── Sub-components ──
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/dashboard/tests/${test.id}`}
+            className="px-4 py-2 rounded-xl border border-gray-300 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            Test Information
+          </Link>
 
-function HeroStat({ icon, label, value }) {
-  return (
-    <div className="bg-white/15 backdrop-blur-sm rounded-xl p-3 text-center">
-      <div className="text-xl mb-0.5">{icon}</div>
-      <div className="text-xl font-extrabold">{value}</div>
-      <div className="text-[10px] uppercase tracking-wide text-white/80 font-semibold">
-        {label}
-      </div>
-    </div>
-  );
-}
-
-function MetricCard({ icon, label, value, subvalue, color = "default" }) {
-  const colorClasses = {
-    green: "text-green-600 dark:text-green-400",
-    yellow: "text-yellow-600 dark:text-yellow-400",
-    red: "text-red-600 dark:text-red-400",
-    default: "text-gray-900 dark:text-gray-100",
-  };
-
-  return (
-    <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5">
-      <div className="text-2xl mb-2">{icon}</div>
-      <div className={`text-2xl font-extrabold ${colorClasses[color]}`}>
-        {value}
-      </div>
-      <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mt-1">
-        {label}
-      </div>
-      {subvalue && (
-        <div className="text-[10px] text-gray-400 mt-0.5">{subvalue}</div>
-      )}
-    </div>
-  );
-}
-
-
-
-function StatPill({ label, value, total, color }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${color}`}
-    >
-      <span className="font-extrabold">{value}</span>
-      <span className="opacity-70">/ {total}</span>
-      <span className="opacity-60">{label}</span>
-    </span>
-  );
-}
-
-function FeaturePill({ icon, label }) {
-  return (
-    <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-3 text-center">
-      <div className="text-2xl mb-1">{icon}</div>
-      <div className="text-xs font-semibold text-gray-600 dark:text-gray-400">
-        {label}
+          <Link
+            href={`/dashboard/tests/${test.id}/result/${attempt.id}/solutions`}
+            className="bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold px-5 py-2 rounded-xl transition-colors shadow-sm"
+          >
+            View Solutions →
+          </Link>
+        </div>
       </div>
     </div>
   );
