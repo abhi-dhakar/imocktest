@@ -26,10 +26,14 @@ export default function UserDetailsClient({ user }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed");
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || "Failed");
+      if (result.user?.rollNo !== undefined) {
+        setRollNoInput(result.user.rollNo || "");
+      }
       router.refresh();
     } catch (err) {
-      alert("Failed to update");
+      alert(err.message || "Failed to update");
     } finally {
       setProcessing(false);
     }
@@ -204,24 +208,39 @@ export default function UserDetailsClient({ user }) {
           <div className="space-y-3">
             {/* Assign/Edit Roll Number */}
             <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700">
-              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-                Assign / Edit Roll Number
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={rollNoInput}
-                  onChange={(e) => setRollNoInput(e.target.value)}
-                  placeholder="e.g. 202610928 or ROLL-A101"
-                  className="flex-1 px-3 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-lg dark:bg-slate-800 focus:outline-none focus:border-primary uppercase"
-                />
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  Roll Number (IMT Format)
+                </label>
+                <span className="text-[10px] text-gray-400 font-mono">
+                  IMT{new Date().getFullYear().toString().slice(-2)}-0000001
+                </span>
+              </div>
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={rollNoInput}
+                    onChange={(e) => setRollNoInput(e.target.value)}
+                    placeholder="e.g. IMT26-0000001"
+                    className="flex-1 px-3 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-lg dark:bg-slate-800 focus:outline-none focus:border-primary uppercase font-bold"
+                  />
+                  <button
+                    type="button"
+                    disabled={processing}
+                    onClick={() => handleAction({ rollNo: rollNoInput.trim() || null })}
+                    className="bg-primary hover:bg-primary-hover text-white text-xs font-bold px-3 py-1.5 rounded-lg disabled:opacity-50 cursor-pointer transition-colors"
+                  >
+                    Save
+                  </button>
+                </div>
                 <button
                   type="button"
                   disabled={processing}
-                  onClick={() => handleAction({ rollNo: rollNoInput.trim() || null })}
-                  className="bg-primary hover:bg-primary-hover text-white text-xs font-bold px-3 py-1.5 rounded-lg disabled:opacity-50 cursor-pointer"
+                  onClick={() => handleAction({ rollNo: "AUTO_GENERATE" })}
+                  className="w-full text-center py-1 px-2 text-[11px] font-semibold text-primary hover:bg-primary/10 border border-primary/30 rounded-md transition-colors disabled:opacity-50 cursor-pointer"
                 >
-                  Save
+                  ⚡ Auto-Generate Standard Roll No
                 </button>
               </div>
             </div>

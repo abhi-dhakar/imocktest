@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { generateRollNo } from "@/lib/roll-no";
 
 export async function POST(request) {
   try {
@@ -13,10 +14,24 @@ export async function POST(request) {
     const body = await request.json();
     const { targetExamId, skip } = body;
 
+    // Check if user currently lacks roll number
+    const dbUser = await db.user.findUnique({
+      where: { id: user.id },
+      select: { rollNo: true, createdAt: true },
+    });
+
+    const rollNoToAssign =
+      !dbUser?.rollNo
+        ? await generateRollNo(dbUser?.createdAt || new Date())
+        : undefined;
+
     if (skip) {
       await db.user.update({
         where: { id: user.id },
-        data: { hasOnboarded: true },
+        data: {
+          hasOnboarded: true,
+          ...(rollNoToAssign ? { rollNo: rollNoToAssign } : {}),
+        },
       });
       return NextResponse.json({ success: true });
     }
@@ -40,6 +55,7 @@ export async function POST(request) {
       data: {
         targetExamId,
         hasOnboarded: true,
+        ...(rollNoToAssign ? { rollNo: rollNoToAssign } : {}),
       },
     });
 

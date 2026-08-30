@@ -637,7 +637,7 @@ export default function ExamClient({
             Secure Examination Mode
           </h1>
           <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm mb-4">
-            Candidate: <strong>{user?.name || "Student"}</strong> (Roll No: <strong>{user?.rollNo || "202610928"}</strong>)
+            Candidate: <strong>{user?.name || "Student"}</strong> (Roll No: <strong>{user?.rollNo || "Not Assigned"}</strong>)
           </p>
 
           {hasSections && (

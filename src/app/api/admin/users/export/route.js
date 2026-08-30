@@ -35,6 +35,7 @@ export async function GET(request) {
     // Build CSV
     const headers = [
       "ID",
+      "Roll No",
       "Name",
       "Email",
       "Role",
@@ -48,6 +49,7 @@ export async function GET(request) {
 
     const rows = users.map((u) => [
       u.id,
+      u.rollNo || "",
       `"${u.name.replace(/"/g, '""')}"`,
       u.email,
       u.role,

@@ -48,11 +48,24 @@ export async function PATCH(request, { params }) {
       "hasOnboarded",
       "targetExamId",
       "name",
-      "rollNo",
     ];
     allowed.forEach((field) => {
       if (body[field] !== undefined) updateData[field] = body[field];
     });
+
+    // Handle rollNo (including AUTO_GENERATE)
+    if (body.rollNo !== undefined) {
+      if (body.rollNo === "AUTO_GENERATE" || body.rollNo === "__AUTO__") {
+        const target = await db.user.findUnique({
+          where: { id },
+          select: { createdAt: true },
+        });
+        const { generateRollNo } = await import("@/lib/roll-no");
+        updateData.rollNo = await generateRollNo(target?.createdAt || new Date());
+      } else {
+        updateData.rollNo = body.rollNo ? String(body.rollNo).trim().toUpperCase() : null;
+      }
+    }
 
     const user = await db.user.update({
       where: { id },
@@ -67,6 +80,12 @@ export async function PATCH(request, { params }) {
     return NextResponse.json({ user });
   } catch (error) {
     console.error(error);
+    if (error.code === "P2002" && error.meta?.target?.includes("rollNo")) {
+      return NextResponse.json(
+        { error: "This Roll Number is already assigned to another student." },
+        { status: 400 },
+      );
+    }
     return NextResponse.json(
       { error: error.message || "Failed" },
       { status: 500 },

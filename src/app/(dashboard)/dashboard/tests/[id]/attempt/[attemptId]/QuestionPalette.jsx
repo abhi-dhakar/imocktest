@@ -120,7 +120,7 @@ export default function QuestionPalette({
             {user?.name || "Candidate"}
           </div>
           <div className="text-[11px] text-slate-600 dark:text-slate-400 font-medium truncate mt-0.5">
-            Roll No: <span className="font-semibold text-slate-800 dark:text-slate-200">{user?.rollNo || "202610928"}</span>
+            Roll No: <span className="font-semibold text-slate-800 dark:text-slate-200">{user?.rollNo || "Not Assigned"}</span>
           </div>
         </div>
 
